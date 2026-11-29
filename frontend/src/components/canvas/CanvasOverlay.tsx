@@ -10,6 +10,9 @@ type PickerState = { screenX: number; screenY: number; flowX: number; flowY: num
 export default function CanvasOverlay() {
   const canvasTool = useStore((s) => s.canvasTool);
   const setCanvasTool = useStore((s) => s.setCanvasTool);
+  const addEntity = useStore((s) => s.addEntity);
+  const activeCaseId = useStore((s) => s.activeCaseId);
+  const setSelectedEntity = useStore((s) => s.setSelectedEntity);
   const [objects, setObjects] = useState<CanvasObject[]>(() => canvasEngine.getWhiteboardObjects());
   const [picker, setPicker] = useState<PickerState>(null);
   const dragRef = useRef<{ mode: 'pen' | 'eraser' | null }>({ mode: null });
@@ -21,7 +24,7 @@ export default function CanvasOverlay() {
     });
   }, []);
 
-  // Double-click / double right-click → create entity or board object
+  // Double-click / double-tap → create entity or board object
   useEffect(() => {
     const onCanvasDbl = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
@@ -161,11 +164,31 @@ export default function CanvasOverlay() {
       <CanvasToolbar />
       {picker && (
         <EntityTypePicker
-          screenX={picker.screenX}
-          screenY={picker.screenY}
-          flowX={picker.flowX}
-          flowY={picker.flowY}
+          x={Math.min(picker.screenX, (typeof window !== 'undefined' ? window.innerWidth : 400) - 260)}
+          y={Math.min(picker.screenY, (typeof window !== 'undefined' ? window.innerHeight : 400) - 320)}
           onClose={onPickerClose}
+          onPick={(type) => {
+            if (!activeCaseId) {
+              onPickerClose();
+              return;
+            }
+            const now = new Date().toISOString();
+            const id = `ent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            addEntity({
+              id,
+              type,
+              label: type,
+              properties: {},
+              caseId: activeCaseId,
+              createdAt: now,
+              updatedAt: now,
+              position: { x: picker.flowX, y: picker.flowY },
+              source: 'Canvas double-click',
+              confidence: 100,
+            });
+            setSelectedEntity(id);
+            onPickerClose();
+          }}
         />
       )}
       <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden">
