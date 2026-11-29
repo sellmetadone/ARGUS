@@ -17,7 +17,7 @@ import AiAssistantPanel from './components/ai/AiAssistantPanel';
 import CanvasOverlay from './components/canvas/CanvasOverlay';
 import MapPanel from './components/map/MapPanel';
 import { useStore } from './store/useStore';
-import { Map, Clock, Search, Settings, Undo2, Redo2, Download, Workflow, Network, FileText, GitCompare, Bot } from 'lucide-react';
+import { Map, Clock, Search, Settings, Undo2, Redo2, Download, Workflow, Network, FileText, GitCompare, Bot, Menu, X } from 'lucide-react';
 import { useT } from './i18n/useT';
 import { useDeviceProfile } from './hooks/useDeviceProfile';
 
@@ -25,7 +25,7 @@ export default function App() {
   const t = useT();
   const device = useDeviceProfile();
   const {
-    panels, togglePanel, activeCaseId, cases, appearance, graphSearchQuery, setGraphSearchQuery,
+    panels, togglePanel, setPanel, activeCaseId, cases, appearance, graphSearchQuery, setGraphSearchQuery,
     undo, redo, exportGraph, setCommandPaletteOpen, graphSettings, showWelcome, setShowWelcome,
   } = useStore();
 
@@ -55,10 +55,18 @@ export default function App() {
     prevTheme.current = key;
   }, [appearance, device.reduceMotion]);
 
+  // Phone: navigation starts closed as a temporary drawer
+  useEffect(() => {
+    if (device.class === 'phone') {
+      setPanel('sidebar', false);
+    }
+  }, [device.class, setPanel]);
+
   const shellClass = ['argus-shell', device.compactToolbar ? 'compact-toolbar' : ''].filter(Boolean).join(' ');
   const showToolbarLabel = !device.compactToolbar;
-  // M3: keep navigation rail mounted when "collapsed"; only hide fully on phone
-  const showSidebarChrome = device.class !== 'phone';
+  const isPhone = device.class === 'phone';
+  // Phone: drawer overlay when panels.sidebar; larger: rail or expanded chrome always mounted
+  const showSidebarChrome = !isPhone || panels.sidebar;
 
   return (
     <div className={shellClass} style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -70,6 +78,18 @@ export default function App() {
       {themeFlash && <div className="theme-flash" />}
       <header className="argus-top-app-bar">
         <div className="argus-top-app-bar__start">
+          {isPhone && (
+            <button
+              type="button"
+              className={`btn btn-icon argus-nav-menu-btn${panels.sidebar ? ' active' : ''}`}
+              aria-label={panels.sidebar ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={panels.sidebar}
+              aria-controls="argus-nav-drawer"
+              onClick={() => togglePanel('sidebar')}
+            >
+              {panels.sidebar ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          )}
           <img src="/argus_logo.svg" alt="Argus" width={28} height={28} className="argus-top-app-bar__logo"
             onError={(e) => { const el = e.target as HTMLImageElement; if (!el.dataset.fallback) { el.dataset.fallback = '1'; el.src = '/favicon.svg'; } }} />
           <span className="argus-top-app-bar__brand">ARGUS</span>
@@ -105,9 +125,29 @@ export default function App() {
 
       <div className="argus-body">
         {showSidebarChrome && (
-          <div className={`argus-panel-shell argus-sidebar-shell${panels.sidebar ? ' is-expanded' : ' is-rail'}`}>
-            <Sidebar />
-          </div>
+          <>
+            {isPhone && panels.sidebar && (
+              <button
+                type="button"
+                className="argus-nav-scrim md-scrim-fade"
+                aria-label="Close navigation"
+                onClick={() => togglePanel('sidebar')}
+              />
+            )}
+            <div
+              id="argus-nav-drawer"
+              className={[
+                'argus-panel-shell',
+                'argus-sidebar-shell',
+                isPhone ? 'is-phone-drawer' : (panels.sidebar ? 'is-expanded' : 'is-rail'),
+                isPhone && panels.sidebar ? 'is-open' : '',
+              ].filter(Boolean).join(' ')}
+              role={isPhone ? 'dialog' : undefined}
+              aria-modal={isPhone ? true : undefined}
+            >
+              <Sidebar />
+            </div>
+          </>
         )}
         {panels.search && (
           <div className="anim-slide-left argus-overlay-panel" style={{ height: '100%' }}><SearchPanel /></div>
