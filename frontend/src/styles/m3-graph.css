@@ -1,50 +1,55 @@
-/* ARGUS graph visual — fixed investigation cards */
+/* ARGUS graph — stronger card styles (wins over index.css) */
 
 .graph-surface .react-flow__background {
-  opacity: 0.45;
+  opacity: 0.4;
 }
 
+.react-flow__node .argus-entity-node,
 .argus-entity-node {
-  background: var(--md-sys-color-surface-container-lowest);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 12px;
+  position: relative;
+  background: var(--md-sys-color-surface-container-lowest) !important;
+  border: 1px solid var(--md-sys-color-outline-variant) !important;
+  border-radius: 12px !important;
   box-shadow: var(--md-sys-elevation-1);
-  min-width: 160px;
+  min-width: 156px;
   max-width: 280px;
   overflow: hidden;
+  cursor: grab;
 }
 .argus-entity-node:hover {
-  border-color: color-mix(in srgb, var(--entity-accent, var(--md-sys-color-primary)) 50%, var(--md-sys-color-outline));
+  border-color: color-mix(in srgb, var(--entity-accent, var(--md-sys-color-primary)) 55%, var(--md-sys-color-outline)) !important;
+  box-shadow: var(--md-sys-elevation-2);
 }
 .argus-entity-node.is-active {
-  border-color: var(--entity-accent, var(--md-sys-color-primary));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--entity-accent, var(--md-sys-color-primary)) 25%, transparent);
+  border-color: var(--entity-accent, var(--md-sys-color-primary)) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--entity-accent, var(--md-sys-color-primary)) 22%, transparent) !important;
 }
 .argus-node-accent {
-  width: 3px;
-  border-radius: 0;
+  width: 3px !important;
+  border-radius: 0 !important;
 }
 .argus-node-content {
-  align-items: flex-start;
-  gap: 10px;
+  align-items: flex-start !important;
+  gap: 10px !important;
 }
 .argus-node-icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 8px !important;
   flex-shrink: 0;
-  margin-top: 1px;
+  margin-top: 2px;
 }
 .argus-node-type {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--md-sys-color-on-surface-variant);
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: var(--md-sys-color-on-surface-variant) !important;
 }
 .argus-node-title {
-  font-weight: 560;
-  line-height: 1.3;
+  font-weight: 560 !important;
+  line-height: 1.3 !important;
+  color: var(--md-sys-color-on-surface) !important;
   word-break: break-word;
 }
 .argus-node-list {
@@ -65,11 +70,10 @@
   max-width: 200px;
 }
 
-/* Double-click menu */
 .canvas-dbl-menu {
   position: fixed;
-  z-index: 80;
-  min-width: 160px;
+  z-index: 90;
+  min-width: 168px;
   padding: 6px;
   border-radius: 12px;
   background: var(--md-sys-color-surface-container-lowest);
@@ -84,7 +88,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px 12px;
+  padding: 9px 12px;
   border: none;
   border-radius: 8px;
   background: transparent;
@@ -98,12 +102,11 @@
   background: var(--md-sys-color-surface-container-high);
 }
 
-/* Entity type picker */
 .entity-type-menu {
   position: fixed;
-  z-index: 85;
-  width: 240px;
-  max-height: 360px;
+  z-index: 95;
+  width: 248px;
+  max-height: 380px;
   overflow: auto;
   padding: 8px;
   border-radius: 12px;
@@ -120,6 +123,7 @@
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
   font-size: 13px;
+  box-sizing: border-box;
 }
 .entity-type-item {
   display: block;
