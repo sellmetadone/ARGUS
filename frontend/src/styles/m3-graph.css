@@ -1,0 +1,128 @@
+/* ARGUS graph visual — clean investigation cards (type:value) */
+
+.graph-surface .react-flow__background {
+  opacity: 0.55;
+}
+.graph-surface .react-flow__background pattern circle {
+  fill: var(--md-sys-color-outline-variant);
+}
+
+.argus-entity-node {
+  background: var(--md-sys-color-surface-container-lowest);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) 70%, transparent);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  min-width: 168px;
+}
+.argus-entity-node:hover {
+  border-color: color-mix(in srgb, var(--entity-accent, var(--md-sys-color-primary)) 45%, var(--md-sys-color-outline));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.argus-entity-node.is-active {
+  border-color: var(--entity-accent, var(--md-sys-color-primary));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--entity-accent, var(--md-sys-color-primary)) 28%, transparent),
+    0 2px 10px rgba(0, 0, 0, 0.1);
+}
+.argus-node-accent {
+  width: 3px;
+  border-radius: 10px 0 0 10px;
+  opacity: 0.9;
+}
+.argus-node-content {
+  align-items: center;
+  gap: 10px;
+}
+.argus-node-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--entity-accent, var(--md-sys-color-primary)) 12%, transparent);
+}
+.argus-node-type {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  color: var(--entity-accent, var(--md-sys-color-primary));
+  opacity: 0.85;
+}
+.argus-node-type::after {
+  content: ':';
+  margin-left: 1px;
+  opacity: 0.7;
+}
+.argus-node-title {
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+.argus-node-subtitle {
+  white-space: pre-line;
+  overflow: visible;
+  text-overflow: unset;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 2px;
+}
+.argus-node-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.argus-node-list li {
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+/* Cleaner edges */
+.react-flow__edge.argus-edge path,
+.react-flow__edge-path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.react-flow__edge.argus-edge .react-flow__edge-text {
+  font-size: 10px;
+  font-weight: 500;
+}
+.react-flow__edge.argus-edge-confirmed .react-flow__edge-path {
+  stroke-opacity: 0.95;
+}
+.react-flow__edge.argus-edge-assumed .react-flow__edge-path,
+.react-flow__edge.argus-edge-unknown .react-flow__edge-path {
+  stroke-opacity: 0.72;
+}
+
+/* Dark canvas polish */
+html[data-theme='dark'] .argus-entity-node,
+html[data-theme='amoled'] .argus-entity-node {
+  background: #15181c;
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+html[data-theme='dark'] .argus-entity-node:hover,
+html[data-theme='amoled'] .argus-entity-node:hover {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+html[data-theme='dark'] .argus-node-title,
+html[data-theme='amoled'] .argus-node-title {
+  color: #f4f4f5;
+}
+html[data-theme='dark'] .graph-surface,
+html[data-theme='amoled'] .graph-surface {
+  background: #0b0d10;
+}
+html[data-theme='dark'] .graph-surface .react-flow__background pattern circle,
+html[data-theme='amoled'] .graph-surface .react-flow__background pattern circle {
+  fill: rgba(255, 255, 255, 0.07);
+}

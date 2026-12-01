@@ -9,6 +9,7 @@ import './styles/m3-density.css'
 import './styles/m3-breakpoints.css'
 import './styles/m3-inspector-timeline.css'
 import './styles/m3-overlay-panels.css'
+import './styles/m3-graph.css'
 import App from './App.tsx'
 import { registerBuiltinModules } from './core/moduleRegistry'
 
