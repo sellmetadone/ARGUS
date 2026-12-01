@@ -16,9 +16,7 @@ export interface EntityNodeData {
   highlighted?: boolean;
   pinned?: boolean;
   dimmed?: boolean;
-  /** Linked evidence count (from rollup) */
   evidenceCount?: number;
-  /** Strongest conclusion support among linked evidence */
   evidenceSupport?: 'none' | 'weak' | 'moderate' | 'strong';
   [key: string]: unknown;
 }
@@ -52,9 +50,9 @@ const SUPPORT_CLASS: Record<string, string> = {
 const ConnectionHandles = memo(function ConnectionHandles({ color }: { color: string }) {
   const base = useMemo<CSSProperties>(
     () => ({
-      width: 11,
-      height: 11,
-      border: '2px solid var(--panel, #fff)',
+      width: 10,
+      height: 10,
+      border: '2px solid var(--md-sys-color-surface-container-lowest, #fff)',
       borderRadius: 999,
       background: color,
       opacity: 0,
@@ -80,6 +78,15 @@ const ConnectionHandles = memo(function ConnectionHandles({ color }: { color: st
   );
 });
 
+function splitExtras(subtitle?: string): string[] {
+  if (!subtitle) return [];
+  return subtitle
+    .split(/\n|\|/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 8);
+}
+
 function EntityNodeInner({ data, selected }: NodeProps) {
   const nodeData = data as EntityNodeData;
   const entityColor = useStore((s) => s.appearance.entityColors?.[nodeData.entityType]);
@@ -94,13 +101,14 @@ function EntityNodeInner({ data, selected }: NodeProps) {
   const typeLabel = String(nodeData.entityType || 'entity').replace(/_/g, ' ');
   const evCount = Number(nodeData.evidenceCount) || 0;
   const evSupport = nodeData.evidenceSupport || 'none';
+  const extras = useMemo(() => splitExtras(nodeData.subtitle), [nodeData.subtitle]);
 
   const style = useMemo(
     () =>
       ({
         '--entity-accent': color,
-        minWidth: Math.round(176 * scale),
-        maxWidth: Math.round(252 * scale),
+        minWidth: Math.round(168 * scale),
+        maxWidth: Math.round(260 * scale),
         opacity: dimmed ? 0.2 : 1,
         filter: dimmed ? 'grayscale(0.55)' : undefined,
         transition: 'opacity 0.15s ease, filter 0.15s ease',
@@ -120,19 +128,25 @@ function EntityNodeInner({ data, selected }: NodeProps) {
       <div
         className="argus-node-content"
         style={{
-          minHeight: Math.round(64 * scale),
-          padding: `${Math.round(10 * scale)}px ${Math.round(12 * scale)}px`,
+          minHeight: Math.round(56 * scale),
+          padding: `${Math.round(9 * scale)}px ${Math.round(12 * scale)}px ${Math.round(9 * scale)}px ${Math.round(14 * scale)}px`,
         }}
       >
         <span className="argus-node-icon" aria-hidden="true">
-          <Icon size={Math.round(17 * scale)} strokeWidth={1.8} />
+          <Icon size={Math.round(16 * scale)} strokeWidth={1.75} />
         </span>
         <div className="argus-node-copy">
           <span className="argus-node-type">{typeLabel}</span>
           <span className="argus-node-title" style={{ fontSize: `${12.5 * scale}px` }}>
             {title}
           </span>
-          {nodeData.subtitle ? <span className="argus-node-subtitle">{nodeData.subtitle}</span> : null}
+          {extras.length > 0 ? (
+            <ul className="argus-node-list">
+              {extras.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
         </div>
         {nodeData.pinned ? <span className="argus-node-pin" title="Pinned" aria-label="Pinned" /> : null}
         {evCount > 0 ? (
