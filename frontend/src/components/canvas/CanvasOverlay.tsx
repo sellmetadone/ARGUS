@@ -4,6 +4,7 @@ import EntityTypePicker from './EntityTypePicker';
 import { canvasEngine } from '../../canvas/engine/CanvasEngine';
 import type { CanvasObject } from '../../canvas/engine/types';
 import { useStore } from '../../store/useStore';
+import { useT } from '../../i18n/useT';
 
 type PickerState = { screenX: number; screenY: number; flowX: number; flowY: number } | null;
 
@@ -13,8 +14,10 @@ export default function CanvasOverlay() {
   const addEntity = useStore((s) => s.addEntity);
   const activeCaseId = useStore((s) => s.activeCaseId);
   const setSelectedEntity = useStore((s) => s.setSelectedEntity);
+  const t = useT();
   const [objects, setObjects] = useState<CanvasObject[]>(() => canvasEngine.getWhiteboardObjects());
   const [picker, setPicker] = useState<PickerState>(null);
+  const [menu, setMenu] = useState<PickerState>(null);
   const dragRef = useRef<{ mode: 'pen' | 'eraser' | null }>({ mode: null });
   const strokeIdRef = useRef<string | null>(null);
 
@@ -24,7 +27,6 @@ export default function CanvasOverlay() {
     });
   }, []);
 
-  // Double-click / double-tap → create entity or board object
   useEffect(() => {
     const onCanvasDbl = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
@@ -32,7 +34,8 @@ export default function CanvasOverlay() {
       if (typeof flowX !== 'number') return;
 
       if (canvasTool === 'select' || canvasTool === 'node' || canvasTool === 'hand' || canvasTool === 'connect') {
-        setPicker({ screenX, screenY, flowX, flowY });
+        setMenu({ screenX, screenY, flowX, flowY });
+        setPicker(null);
         return;
       }
       if (canvasTool === 'frame') {
@@ -56,7 +59,6 @@ export default function CanvasOverlay() {
     return () => window.removeEventListener('argus:canvas-dblclick', onCanvasDbl as EventListener);
   }, [canvasTool]);
 
-  // Pen / eraser drag
   useEffect(() => {
     const onDown = (e: Event) => {
       const detail = (e as CustomEvent).detail || {};
@@ -96,7 +98,6 @@ export default function CanvasOverlay() {
     };
   }, [canvasTool]);
 
-  // Keyboard shortcuts (Miro-like)
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
       const tag = (ev.target as HTMLElement)?.tagName;
@@ -157,11 +158,43 @@ export default function CanvasOverlay() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setCanvasTool]);
 
-  const onPickerClose = useCallback(() => setPicker(null), []);
+  const onPickerClose = useCallback(() => {
+    setPicker(null);
+    setMenu(null);
+  }, []);
 
   return (
     <>
       <CanvasToolbar />
+      {menu && !picker && (
+        <div
+          className="canvas-dbl-menu"
+          style={{
+            left: Math.min(menu.screenX, (typeof window !== 'undefined' ? window.innerWidth : 400) - 180),
+            top: Math.min(menu.screenY, (typeof window !== 'undefined' ? window.innerHeight : 400) - 100),
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setPicker(menu);
+              setMenu(null);
+            }}
+          >
+            {t('add_card')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              canvasEngine.addText(menu.flowX, menu.flowY);
+              setMenu(null);
+            }}
+          >
+            {t('add_text')}
+          </button>
+        </div>
+      )}
       {picker && (
         <EntityTypePicker
           x={Math.min(picker.screenX, (typeof window !== 'undefined' ? window.innerWidth : 400) - 260)}
