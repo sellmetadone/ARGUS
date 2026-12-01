@@ -1,37 +1,6 @@
-export type LangCode =
-  | 'en'
-  | 'ru'
-  | 'uk'
-  | 'de'
-  | 'fr'
-  | 'es'
-  | 'pt'
-  | 'zh'
-  | 'ja'
-  | 'ko'
-  | 'ar'
-  | 'tr'
-  | 'pl'
-  | 'it'
-  | 'nl';
-
-export const LANG_META: Record<LangCode, { name: string; native: string; dir: 'ltr' | 'rtl' }> = {
-  en: { name: 'English', native: 'English', dir: 'ltr' },
-  ru: { name: 'Russian', native: 'Русский', dir: 'ltr' },
-  uk: { name: 'Ukrainian', native: 'Українська', dir: 'ltr' },
-  de: { name: 'German', native: 'Deutsch', dir: 'ltr' },
-  fr: { name: 'French', native: 'Français', dir: 'ltr' },
-  es: { name: 'Spanish', native: 'Español', dir: 'ltr' },
-  pt: { name: 'Portuguese', native: 'Português', dir: 'ltr' },
-  zh: { name: 'Chinese', native: '中文', dir: 'ltr' },
-  ja: { name: 'Japanese', native: '日本語', dir: 'ltr' },
-  ko: { name: 'Korean', native: '한국어', dir: 'ltr' },
-  ar: { name: 'Arabic', native: 'العربية', dir: 'rtl' },
-  tr: { name: 'Turkish', native: 'Türkçe', dir: 'ltr' },
-  pl: { name: 'Polish', native: 'Polski', dir: 'ltr' },
-  it: { name: 'Italian', native: 'Italiano', dir: 'ltr' },
-  nl: { name: 'Dutch', native: 'Nederlands', dir: 'ltr' },
-};
+export type { LangCode } from './locales-langs';
+export { LANG_META } from './locales-langs';
+import type { LangCode } from './locales-langs';
 
 type Dict = Record<string, string>;
 
@@ -88,6 +57,8 @@ const en: Dict = {
   align_distribute_h: 'Distribute H',
   align_distribute_v: 'Distribute V',
   double_click_hint: 'Double-click empty canvas to create a card',
+  add_card: 'Add card',
+  add_text: 'Add text',
   type_person: 'Person',
   type_organization: 'Organization',
   type_company: 'Company',
@@ -225,6 +196,8 @@ const ru: Dict = {
   align_distribute_h: 'Распределить гориз.',
   align_distribute_v: 'Распределить верт.',
   double_click_hint: 'Двойной клик по пустому полотну — создать карточку',
+  add_card: 'Добавить карточку',
+  add_text: 'Добавить текст',
   type_person: 'Человек',
   type_organization: 'Организация',
   type_company: 'Компания',
@@ -309,23 +282,11 @@ const ru: Dict = {
   temporal_keep_undated: 'Оставлять без даты',
 };
 
-const dictionaries: Record<LangCode, Dict> = {
-  en,
-  ru,
-  uk: { ...en },
-  de: { ...en },
-  fr: { ...en },
-  es: { ...en },
-  pt: { ...en },
-  zh: { ...en },
-  ja: { ...en },
-  ko: { ...en },
-  ar: { ...en },
-  tr: { ...en },
-  pl: { ...en },
-  it: { ...en },
-  nl: { ...en },
-};
+const ALL: LangCode[] = ['en','ru','uk','de','fr','es','pt','zh','ja','ko','ar','tr','pl','it','nl','hi','bn','id','vi','th','sv','da','no','fi','cs','sk','hu','ro','bg','hr','sr','el','he','fa','ur','ms','tl','sw','af','ca','eu','gl','et','lv','lt','sl','mk'];
+
+const dictionaries = Object.fromEntries(
+  ALL.map((code) => [code, code === 'en' ? en : code === 'ru' ? ru : { ...en }])
+) as Record<LangCode, Dict>;
 
 export function t(lang: LangCode, key: string): string {
   return dictionaries[lang]?.[key] || dictionaries.en[key] || key;
