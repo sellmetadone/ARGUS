@@ -285,15 +285,18 @@ const ru: Dict = {
 const ALL: LangCode[] = ['en','ru','uk','de','fr','es','pt','zh','ja','ko','ar','tr','pl','it','nl','hi','bn','id','vi','th','sv','da','no','fi','cs','sk','hu','ro','bg','hr','sr','el','he','fa','ur','ms','tl','sw','af','ca','eu','gl','et','lv','lt','sl','mk'];
 
 const dictionaries = Object.fromEntries(
-  ALL.map((code) => [code, code === 'en' ? en : code === 'ru' ? ru : { ...en }])
+  ALL.map((code) => [code, code === 'en' ? en : code === 'ru' ? ru : {}])
 ) as Record<LangCode, Dict>;
 
 export function t(lang: LangCode, key: string): string {
-  return dictionaries[lang]?.[key] || dictionaries.en[key] || key;
+  const own = dictionaries[lang]?.[key];
+  if (own) return own;
+  if (lang === 'en') return en[key] || key;
+  return ru[key] || key;
 }
 
 export function getDict(lang: LangCode): Dict {
-  return dictionaries[lang] || dictionaries.en;
+  return dictionaries[lang] || {};
 }
 
 export default dictionaries;
