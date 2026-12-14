@@ -71,13 +71,6 @@
   background-size: 22px 22px;
 }
 
-.board-world {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-}
-
 .entity-card {
   width: 220px;
   background: var(--md-sys-color-surface-container-lowest, #0c0e10);
@@ -194,6 +187,21 @@
   padding: 16px;
   width: 100%;
   max-width: 320px;
+}
+
+.board-dots .react-flow {
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+.board-dots .react-flow__node {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.board-dots .react-flow__attribution {
+  display: none;
 }
 
 @media (max-width: 760px) {
