@@ -16,8 +16,9 @@ import CorrelationPanel from './components/correlation/CorrelationPanel';
 import AiAssistantPanel from './components/ai/AiAssistantPanel';
 import CanvasOverlay from './components/canvas/CanvasOverlay';
 import MapPanel from './components/map/MapPanel';
+import BoardApp from './components/build/BoardApp';
 import { useStore } from './store/useStore';
-import { Map, Clock, Search, Settings, Undo2, Redo2, Download, Workflow, Network, FileText, GitCompare, Bot, Menu, X } from 'lucide-react';
+import { Map, Clock, Search, Settings, Undo2, Redo2, Download, Workflow, Network, FileText, GitCompare, Bot, Menu, X, LayoutGrid } from 'lucide-react';
 import { useT } from './i18n/useT';
 import { useDeviceProfile } from './hooks/useDeviceProfile';
 
@@ -28,6 +29,8 @@ export default function App() {
     panels, togglePanel, setPanel, activeCaseId, cases, appearance, graphSearchQuery, setGraphSearchQuery,
     undo, redo, exportGraph, setCommandPaletteOpen, graphSettings, showWelcome, setShowWelcome,
   } = useStore();
+
+  const [viewMode, setViewMode] = useState<'graph' | 'build'>('graph');
 
   const activeCase = cases.find((c) => c.id === activeCaseId);
   const [themeFlash, setThemeFlash] = useState(false);
@@ -55,7 +58,6 @@ export default function App() {
     prevTheme.current = key;
   }, [appearance, device.reduceMotion]);
 
-  // Phone: navigation starts closed as a temporary drawer
   useEffect(() => {
     if (device.class === 'phone') {
       setPanel('sidebar', false);
@@ -65,7 +67,6 @@ export default function App() {
   const shellClass = ['argus-shell', device.compactToolbar ? 'compact-toolbar' : ''].filter(Boolean).join(' ');
   const showToolbarLabel = !device.compactToolbar;
   const isPhone = device.class === 'phone';
-  // Phone: drawer overlay when panels.sidebar; larger: rail or expanded chrome always mounted
   const showSidebarChrome = !isPhone || panels.sidebar;
 
   return (
@@ -106,6 +107,7 @@ export default function App() {
           />
         </div>
         <div className="argus-top-app-bar__actions">
+          <ToolbarBtn active={viewMode === 'build'} onClick={() => setViewMode(viewMode === 'build' ? 'graph' : 'build')} icon={<LayoutGrid size={15} />} label={showToolbarLabel ? 'Build' : ''} title="Build mode" />
           <ToolbarBtn active={panels.search} onClick={() => togglePanel('search')} icon={<Search size={15} />} label={showToolbarLabel ? t('search') : ''} title={t('search')} />
           <ToolbarBtn active={panels.timeline} onClick={() => togglePanel('timeline')} icon={<Clock size={15} />} label={showToolbarLabel ? t('timeline') : ''} title={t('timeline')} />
           <ToolbarBtn active={panels.map} onClick={() => togglePanel('map')} icon={<Map size={15} />} label={showToolbarLabel ? t('map') : ''} title={t('map')} />
@@ -154,17 +156,23 @@ export default function App() {
         )}
         <div className="argus-main">
           <div className="argus-main__canvas">
-            {graphSettings.enable3d ? <Graph3D /> : <GraphCanvas />}
-            {!graphSettings.enable3d && <CanvasOverlay />}
-            {panels.map && (
+            {viewMode === 'build' ? (
+              <BoardApp />
+            ) : (
+              <>
+                {graphSettings.enable3d ? <Graph3D /> : <GraphCanvas />}
+                {!graphSettings.enable3d && <CanvasOverlay />}
+              </>
+            )}
+            {panels.map && viewMode !== 'build' && (
               <div className="argus-map-layer" style={{ position: 'absolute', inset: 0, zIndex: 10 }}><MapPanel /></div>
             )}
           </div>
-          {panels.timeline && (
+          {panels.timeline && viewMode !== 'build' && (
             <div className="argus-timeline-shell"><Timeline /></div>
           )}
         </div>
-        {panels.rightPanel && device.class !== 'phone' && (
+        {panels.rightPanel && device.class !== 'phone' && viewMode !== 'build' && (
           <div className="argus-panel-shell anim-slide-right"><ObjectInspector /></div>
         )}
         {panels.settings && (
