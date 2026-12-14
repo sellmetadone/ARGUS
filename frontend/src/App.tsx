@@ -91,8 +91,8 @@ export default function App() {
               {panels.sidebar ? <X size={20} /> : <Menu size={20} />}
             </button>
           )}
-          <img src="/argus_logo.svg" alt="Argus" width={28} height={28} className="argus-top-app-bar__logo"
-            onError={(e) => { const el = e.target as HTMLImageElement; if (!el.dataset.fallback) { el.dataset.fallback = '1'; el.src = '/favicon.svg'; } }} />
+          <img src={`${import.meta.env.BASE_URL}argus_logo.svg`} alt="Argus" width={28} height={28} className="argus-top-app-bar__logo"
+            onError={(e) => { const el = e.target as HTMLImageElement; if (!el.dataset.fallback) { el.dataset.fallback = '1'; el.src = `${import.meta.env.BASE_URL}favicon.svg`; } }} />
           <span className="argus-top-app-bar__brand">ARGUS</span>
           {activeCase && (
             <span className="argus-top-app-bar__case">{activeCase.name}</span>

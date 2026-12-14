@@ -20,6 +20,7 @@ function loadPort(): number {
 const port = loadPort()
 
 export default defineConfig({
+  base: process.env.VITE_BASE || '/',
   plugins: [react()],
   server: {
     host: true,

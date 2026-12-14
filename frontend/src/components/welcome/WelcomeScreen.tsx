@@ -73,12 +73,12 @@ export default function WelcomeScreen() {
         <div className="welcome-hero">
           <img
             className="welcome-logo"
-            src="/argus_logo.svg"
+            src={`${import.meta.env.BASE_URL}argus_logo.svg`}
             alt="ARGUS"
             width={72}
             height={72}
             onError={(e) => {
-              (e.target as HTMLImageElement).src = '/favicon.svg';
+              (e.target as HTMLImageElement).src = `${import.meta.env.BASE_URL}favicon.svg`;
             }}
           />
           <h1 className="welcome-title md-title-large">{t('app_name')}</h1>
