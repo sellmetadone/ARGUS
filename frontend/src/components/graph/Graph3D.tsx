@@ -1,191 +1,245 @@
-import { useEffect, useRef, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { useStore } from '../../store/useStore';
 import { ENTITY_COLORS, type EntityType } from '../../types';
 
-/** Lightweight canvas 3D projection of the investigation graph (no Three.js dependency). */
+type Node3 = {
+  id: string;
+  label: string;
+  type: string;
+  x: number;
+  y: number;
+  z: number;
+};
+
+function layoutNodes(
+  items: { id: string; label: string; type: string; position?: { x: number; y: number; z?: number } }[]
+): Node3[] {
+  const n = Math.max(items.length, 1);
+  return items.map((e, i) => {
+    if (e.position && typeof e.position.z === 'number') {
+      return {
+        id: e.id,
+        label: e.label,
+        type: e.type,
+        x: e.position.x * 0.15,
+        y: -(e.position.y || 0) * 0.15,
+        z: e.position.z,
+      };
+    }
+    const phi = Math.acos(1 - (2 * (i + 0.5)) / n);
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+    const r = 18 + (i % 4) * 1.6;
+    return {
+      id: e.id,
+      label: e.label,
+      type: e.type,
+      x: r * Math.sin(phi) * Math.cos(theta),
+      y: r * Math.cos(phi),
+      z: r * Math.sin(phi) * Math.sin(theta),
+    };
+  });
+}
+
 export default function Graph3D() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const {
-    activeCaseId,
-    getEntitiesForCase,
-    getRelationshipsForCase,
-    selectedEntityId,
-    setSelectedEntity,
-    appearance,
-    typeFilters,
-    graphSearchQuery,
-    highlightedPath,
-  } = useStore();
+  const mountRef = useRef<HTMLDivElement>(null);
+  const activeCaseId = useStore((s) => s.activeCaseId);
+  const allEntities = useStore((s) => s.entities);
+  const allRelationships = useStore((s) => s.relationships);
+  const selectedEntityId = useStore((s) => s.selectedEntityId);
+  const setSelectedEntity = useStore((s) => s.setSelectedEntity);
+  const typeFilters = useStore((s) => s.typeFilters);
+  const graphSearchQuery = useStore((s) => s.graphSearchQuery);
+  const highlightedPath = useStore((s) => s.highlightedPath);
+  const theme = useStore((s) => s.appearance.theme);
+  const accentColor = useStore((s) => s.appearance.accentColor);
+  const entityColors = useStore((s) => s.appearance.entityColors);
+  const edgeColor = useStore((s) => s.appearance.edgeColor);
 
-  const entities = activeCaseId ? getEntitiesForCase(activeCaseId) : [];
-  const relationships = activeCaseId ? getRelationshipsForCase(activeCaseId) : [];
+  const entities = useMemo(() => {
+    let list = activeCaseId ? allEntities.filter((e) => e.caseId === activeCaseId) : [];
+    if (typeFilters?.length) list = list.filter((e) => typeFilters.includes(e.type));
+    if (graphSearchQuery?.trim()) {
+      const q = graphSearchQuery.toLowerCase();
+      list = list.filter((e) => (e.label || '').toLowerCase().includes(q) || (e.type || '').toLowerCase().includes(q));
+    }
+    return list;
+  }, [allEntities, activeCaseId, typeFilters, graphSearchQuery]);
 
-  const nodes = useMemo(() => {
-    const filters = Array.isArray(typeFilters) ? typeFilters : [];
-    return entities
-      .filter((e) => !filters.length || filters.includes(e.type))
-      .filter((e) => {
-        if (!graphSearchQuery) return true;
-        const q = graphSearchQuery.toLowerCase();
-        return e.label.toLowerCase().includes(q) || e.type.includes(q);
-      })
-      .map((e, i) => {
-        const angle = (i / Math.max(entities.length, 1)) * Math.PI * 2;
-        const r = 120 + (i % 5) * 30;
-        return {
-          id: e.id,
-          label: e.label,
-          type: e.type,
-          x: Math.cos(angle) * r,
-          y: (i % 3) * 40 - 40,
-          z: Math.sin(angle) * r,
-        };
-      });
-  }, [entities, typeFilters, graphSearchQuery]);
+  const relationships = useMemo(
+    () => (activeCaseId ? allRelationships.filter((r) => r.caseId === activeCaseId) : []),
+    [allRelationships, activeCaseId]
+  );
 
-  const rot = useRef({ x: 0.4, y: 0.6 });
-  const drag = useRef<{ x: number; y: number } | null>(null);
+  const nodes = useMemo(() => layoutNodes(entities), [entities]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    mount.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const bg = theme === 'light' ? 0xf7f7f5 : theme === 'amoled' ? 0x000000 : 0x0b1016;
+    scene.background = new THREE.Color(bg);
+    scene.fog = new THREE.Fog(bg, 48, 140);
+
+    const camera = new THREE.PerspectiveCamera(50, mount.clientWidth / Math.max(1, mount.clientHeight), 0.1, 400);
+    camera.position.set(0, 12, 42);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 8;
+    controls.maxDistance = 120;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.45;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const key = new THREE.DirectionalLight(0xffffff, 1.1);
+    key.position.set(20, 30, 18);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(accentColor || '#d4a054', 0.35);
+    rim.position.set(-16, -8, -12);
+    scene.add(rim);
+
+    const nodeGroup = new THREE.Group();
+    const meshes: THREE.Mesh[] = [];
+    const byId = new Map<string, Node3>();
+    const path = new Set(highlightedPath || []);
+    const geo = new THREE.SphereGeometry(0.72, 20, 16);
+    for (const n of nodes) {
+      byId.set(n.id, n);
+      const color = entityColors?.[n.type] || ENTITY_COLORS[n.type as EntityType] || '#64748b';
+      const selected = n.id === selectedEntityId || path.has(n.id);
+      const mat = new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.38,
+        metalness: 0.12,
+        emissive: selected ? color : '#000000',
+        emissiveIntensity: selected ? 0.45 : 0,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(n.x, n.y, n.z);
+      mesh.userData.id = n.id;
+      if (selected) mesh.scale.setScalar(1.28);
+      nodeGroup.add(mesh);
+      meshes.push(mesh);
+    }
+    scene.add(nodeGroup);
+
+    const linePos: number[] = [];
+    const lineCol: number[] = [];
+    const accent = new THREE.Color(accentColor || '#d4a054');
+    const base = new THREE.Color(edgeColor || '#64748b');
+    for (const r of relationships) {
+      const a = byId.get(r.sourceId);
+      const b = byId.get(r.targetId);
+      if (!a || !b) continue;
+      const onPath = path.has(r.sourceId) && path.has(r.targetId);
+      const c = onPath ? accent : base;
+      linePos.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      lineCol.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    }
+    if (linePos.length) {
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.Float32BufferAttribute(linePos, 3));
+      lg.setAttribute('color', new THREE.Float32BufferAttribute(lineCol, 3));
+      const lines = new THREE.LineSegments(
+        lg,
+        new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.72 })
+      );
+      scene.add(lines);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const onClick = (ev: PointerEvent) => {
+      if (controls.getDistance && Math.hypot(ev.movementX, ev.movementY) > 4) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(meshes, false);
+      setSelectedEntity(hits[0] ? String(hits[0].object.userData.id) : null);
+    };
+    const onStart = () => {
+      controls.autoRotate = false;
+    };
+    const onEnd = () => {
+      window.setTimeout(() => {
+        controls.autoRotate = true;
+      }, 1800);
+    };
+    renderer.domElement.addEventListener('pointerdown', onStart);
+    renderer.domElement.addEventListener('pointerup', onClick);
+    controls.addEventListener('end', onEnd);
+
+    const onResize = () => {
+      const w = mount.clientWidth;
+      const h = mount.clientHeight;
+      camera.aspect = w / Math.max(1, h);
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const ro = new ResizeObserver(onResize);
+    ro.observe(mount);
 
     let raf = 0;
-    const resize = () => {
-      canvas.width = canvas.clientWidth * devicePixelRatio;
-      canvas.height = canvas.clientHeight * devicePixelRatio;
+    const tick = () => {
+      controls.update();
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(tick);
     };
-    resize();
-    window.addEventListener('resize', resize);
-
-    const project = (x: number, y: number, z: number) => {
-      const cosY = Math.cos(rot.current.y);
-      const sinY = Math.sin(rot.current.y);
-      const cosX = Math.cos(rot.current.x);
-      const sinX = Math.sin(rot.current.x);
-      let x1 = x * cosY - z * sinY;
-      let z1 = x * sinY + z * cosY;
-      let y1 = y * cosX - z1 * sinX;
-      z1 = y * sinX + z1 * cosX;
-      const scale = 400 / (400 + z1);
-      const cx = canvas.width / 2;
-      const cy = canvas.height / 2;
-      return { x: cx + x1 * scale * devicePixelRatio * 1.2, y: cy + y1 * scale * devicePixelRatio * 1.2, s: scale, z: z1 };
-    };
-
-    const draw = () => {
-      rot.current.y += 0.003;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const bg = appearance.graphBg || (appearance.theme === 'amoled' ? '#000' : appearance.theme === 'light' ? '#f1f5f9' : '#020617');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      const projected = nodes.map((n) => ({ ...n, p: project(n.x, n.y, n.z) }));
-      projected.sort((a, b) => a.p.z - b.p.z);
-
-      const byId = Object.fromEntries(projected.map((n) => [n.id, n]));
-      relationships.forEach((r) => {
-        const a = byId[r.sourceId];
-        const b = byId[r.targetId];
-        if (!a || !b) return;
-        const inPath = highlightedPath.includes(r.sourceId) && highlightedPath.includes(r.targetId);
-        ctx.beginPath();
-        ctx.moveTo(a.p.x, a.p.y);
-        ctx.lineTo(b.p.x, b.p.y);
-        ctx.strokeStyle = inPath ? appearance.accentColor : '#475569';
-        ctx.lineWidth = inPath ? 2 : 1;
-        ctx.globalAlpha = 0.7;
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      });
-
-      projected.forEach((n) => {
-        const color = appearance.entityColors?.[n.type] || ENTITY_COLORS[n.type as EntityType] || '#64748b';
-        const selected = n.id === selectedEntityId || highlightedPath.includes(n.id);
-        const radius = 6 + n.p.s * 8;
-        ctx.beginPath();
-        ctx.arc(n.p.x, n.p.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.globalAlpha = selected ? 1 : 0.85;
-        ctx.fill();
-        if (selected) {
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 2;
-          ctx.stroke();
-        }
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = appearance.theme === 'light' ? '#0f172a' : '#e2e8f0';
-        ctx.font = `${10 + n.p.s * 4}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillText(n.label.slice(0, 22), n.p.x, n.p.y + radius + 12);
-      });
-
-      raf = requestAnimationFrame(draw);
-    };
-    raf = requestAnimationFrame(draw);
-
-    const onDown = (e: MouseEvent) => {
-      drag.current = { x: e.clientX, y: e.clientY };
-    };
-    const onMove = (e: MouseEvent) => {
-      if (!drag.current) return;
-      rot.current.y += (e.clientX - drag.current.x) * 0.01;
-      rot.current.x += (e.clientY - drag.current.y) * 0.01;
-      drag.current = { x: e.clientX, y: e.clientY };
-    };
-    const onUp = () => {
-      drag.current = null;
-    };
-    const onClick = (e: MouseEvent) => {
-      const rect = canvas.getBoundingClientRect();
-      const mx = (e.clientX - rect.left) * devicePixelRatio;
-      const my = (e.clientY - rect.top) * devicePixelRatio;
-      let best: string | null = null;
-      let bestD = 30;
-      nodes.forEach((n) => {
-        const p = project(n.x, n.y, n.z);
-        const d = Math.hypot(p.x - mx, p.y - my);
-        if (d < bestD) {
-          bestD = d;
-          best = n.id;
-        }
-      });
-      if (best) setSelectedEntity(best);
-    };
-
-    canvas.addEventListener('mousedown', onDown);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
-    canvas.addEventListener('click', onClick);
+    raf = requestAnimationFrame(tick);
 
     return () => {
       cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
-      canvas.removeEventListener('mousedown', onDown);
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
-      canvas.removeEventListener('click', onClick);
+      ro.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', onStart);
+      renderer.domElement.removeEventListener('pointerup', onClick);
+      controls.removeEventListener('end', onEnd);
+      controls.dispose();
+      geo.dispose();
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry && mesh.geometry !== geo) mesh.geometry.dispose();
+        const mat = (mesh as THREE.Mesh).material;
+        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+        else if (mat) mat.dispose();
+      });
+      renderer.dispose();
+      if (renderer.domElement.parentElement === mount) mount.removeChild(renderer.domElement);
     };
-  }, [nodes, relationships, selectedEntityId, appearance, highlightedPath, setSelectedEntity]);
+  }, [
+    nodes,
+    relationships,
+    selectedEntityId,
+    highlightedPath,
+    theme,
+    accentColor,
+    entityColors,
+    edgeColor,
+    setSelectedEntity,
+  ]);
 
   return (
-    <div style={{ width: '100%', height: '100%', position: 'relative' }}>
-      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', cursor: 'grab' }} />
+    <div ref={mountRef} style={{ width: '100%', height: '100%', position: 'relative' }}>
       <div
         style={{
           position: 'absolute',
-          bottom: 12,
-          left: 12,
+          left: 10,
+          bottom: 10,
           fontSize: 11,
-          color: '#64748b',
-          background: '#0f172acc',
-          padding: '6px 10px',
-          borderRadius: 6,
+          color: '#8a8478',
+          pointerEvents: 'none',
         }}
       >
-        3D · drag to rotate · click node to select
+        Three.js · drag orbit · click node
       </div>
     </div>
   );
