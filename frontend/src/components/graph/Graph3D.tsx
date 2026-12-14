@@ -132,11 +132,11 @@ function Edges({ nodes, relationships, accent, edge }: { nodes: Node3[]; relatio
   );
 }
 
-function Scene({ nodes, relationships, accent, edge, onSelect }: { nodes: Node3[]; relationships: { sourceId: string; targetId: string }[]; accent: string; edge: string; onSelect: (id: string | null) => void }) {
+function Scene({ nodes, relationships, accent, edge, bg, onSelect }: { nodes: Node3[]; relationships: { sourceId: string; targetId: string }[]; accent: string; edge: string; bg: string; onSelect: (id: string | null) => void }) {
   return (
     <>
-      <color attach="background" args={['#0b1016']} />
-      <fog attach="fog" args={['#0b1016', 36, 120]} />
+      <color attach="background" args={[bg]} />
+      <fog attach="fog" args={[bg, 36, 120]} />
       <ambientLight intensity={0.35} />
       <directionalLight
         position={[18, 28, 14]}
@@ -218,6 +218,7 @@ export default function Graph3D() {
           relationships={relationships}
           accent={accentColor}
           edge={edgeColor}
+          bg={bg}
           onSelect={(id) => setSelectedEntity(id)}
         />
       </Canvas>
