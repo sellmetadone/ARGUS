@@ -32,6 +32,7 @@
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "three": "^0.171.0",
     "zustand": "^5.0.3"
   },
   "devDependencies": {
@@ -40,6 +41,7 @@
     "@types/node": "^22.13.4",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",
+    "@types/three": "^0.171.0",
     "@vitejs/plugin-react": "^4.3.4",
     "typescript": "~5.7.2",
     "vite": "^6.1.0"
@@ -47,5 +49,5 @@
   "bin": {
     "argus": "./argus-cli.mjs"
   },
-  "description": "Argus — interactive cyber investigation graph for OSINT by sellmetadone"
+  "description": "Argus \u2014 interactive cyber investigation graph for OSINT by sellmetadone"
 }
