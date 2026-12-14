@@ -1,0 +1,457 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useStore } from '../../store/useStore';
+import { ENTITY_COLORS, type Entity, type EntityType, type Relationship } from '../../types';
+import { emitCanvasDblclick } from './canvasDblTap';
+
+type Camera = { x: number; y: number; zoom: number };
+
+const VERT = `#version 300 es
+in vec2 aPos;
+in vec2 aCenter;
+in vec2 aSize;
+in vec4 aColor;
+uniform vec2 uResolution;
+uniform vec2 uCamera;
+uniform float uZoom;
+out vec4 vColor;
+out vec2 vUv;
+void main() {
+  vec2 world = aCenter + aPos * aSize;
+  vec2 screen = (world - uCamera) * uZoom + uResolution * 0.5;
+  vec2 ndc = (screen / uResolution) * 2.0 - 1.0;
+  ndc.y = -ndc.y;
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  vColor = aColor;
+  vUv = aPos + 0.5;
+}
+`;
+
+const FRAG = `#version 300 es
+precision mediump float;
+in vec4 vColor;
+in vec2 vUv;
+out vec4 outColor;
+void main() {
+  vec2 d = abs(vUv - 0.5) * 2.0;
+  float r = 0.18;
+  vec2 q = d - (1.0 - r);
+  float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+  float aa = fwidth(dist);
+  float alpha = 1.0 - smoothstep(-aa, aa, dist);
+  if (alpha < 0.02) discard;
+  outColor = vec4(vColor.rgb, vColor.a * alpha);
+}
+`;
+
+const LINE_VERT = `#version 300 es
+in vec2 aPos;
+in vec4 aColor;
+uniform vec2 uResolution;
+uniform vec2 uCamera;
+uniform float uZoom;
+out vec4 vColor;
+void main() {
+  vec2 screen = (aPos - uCamera) * uZoom + uResolution * 0.5;
+  vec2 ndc = (screen / uResolution) * 2.0 - 1.0;
+  ndc.y = -ndc.y;
+  gl_Position = vec4(ndc, 0.0, 1.0);
+  vColor = aColor;
+}
+`;
+
+const LINE_FRAG = `#version 300 es
+precision mediump float;
+in vec4 vColor;
+out vec4 outColor;
+void main() { outColor = vColor; }
+`;
+
+function compile(gl: WebGL2RenderingContext, type: number, src: string) {
+  const sh = gl.createShader(type);
+  if (!sh) throw new Error('shader');
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(sh) || 'shader compile');
+  }
+  return sh;
+}
+
+function program(gl: WebGL2RenderingContext, vs: string, fs: string) {
+  const p = gl.createProgram();
+  if (!p) throw new Error('program');
+  gl.attachShader(p, compile(gl, gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, compile(gl, gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error(gl.getProgramInfoLog(p) || 'link');
+  }
+  return p;
+}
+
+function hexToRgba(hex: string, a = 1): [number, number, number, number] {
+  const h = hex.replace('#', '');
+  const n = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  const v = parseInt(n.slice(0, 6) || '64748b', 16);
+  return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255, a];
+}
+
+function nodeColor(entity: Entity, custom?: Record<string, string>) {
+  return custom?.[entity.type] || ENTITY_COLORS[entity.type as EntityType] || '#64748b';
+}
+
+export default function GraphWebGL() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const labelRef = useRef<HTMLCanvasElement>(null);
+  const camRef = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
+  const dragRef = useRef<{ id: string | null; pan: boolean; sx: number; sy: number; ox: number; oy: number; moved: boolean }>({
+    id: null,
+    pan: false,
+    sx: 0,
+    sy: 0,
+    ox: 0,
+    oy: 0,
+    moved: false,
+  });
+  const lastClick = useRef(0);
+
+  const activeCaseId = useStore((s) => s.activeCaseId);
+  const allEntities = useStore((s) => s.entities);
+  const allRelationships = useStore((s) => s.relationships);
+  const selectedEntityId = useStore((s) => s.selectedEntityId);
+  const setSelectedEntity = useStore((s) => s.setSelectedEntity);
+  const setSelectedEntities = useStore((s) => s.setSelectedEntities);
+  const updateEntityPosition = useStore((s) => s.updateEntityPosition);
+  const pushHistory = useStore((s) => s.pushHistory);
+  const addRelationship = useStore((s) => s.addRelationship);
+  const canvasTool = useStore((s) => s.canvasTool);
+  const typeFilters = useStore((s) => s.typeFilters);
+  const graphSearchQuery = useStore((s) => s.graphSearchQuery);
+  const highlightedPath = useStore((s) => s.highlightedPath);
+  const pinnedNodeIds = useStore((s) => s.pinnedNodeIds);
+  const accentColor = useStore((s) => s.appearance.accentColor);
+  const edgeColor = useStore((s) => s.appearance.edgeColor);
+  const theme = useStore((s) => s.appearance.theme);
+  const entityColors = useStore((s) => s.appearance.entityColors);
+  const showLabels = useStore((s) => s.graphSettings.showLabels);
+  const focusMode = useStore((s) => s.graphSettings.focusMode);
+  const nodeSize = useStore((s) => s.graphSettings.nodeSize);
+
+  const entities = useMemo(() => {
+    let list = activeCaseId ? allEntities.filter((e) => e.caseId === activeCaseId) : [];
+    if (typeFilters?.length) list = list.filter((e) => typeFilters.includes(e.type));
+    if (graphSearchQuery?.trim()) {
+      const q = graphSearchQuery.toLowerCase();
+      list = list.filter((e) => (e.label || '').toLowerCase().includes(q) || (e.type || '').toLowerCase().includes(q));
+    }
+    return list;
+  }, [allEntities, activeCaseId, typeFilters, graphSearchQuery]);
+
+  const relationships = useMemo(
+    () => (activeCaseId ? allRelationships.filter((r) => r.caseId === activeCaseId) : []),
+    [allRelationships, activeCaseId]
+  );
+
+  const posRef = useRef<Map<string, { x: number; y: number }>>(new Map());
+  useEffect(() => {
+    const map = posRef.current;
+    entities.forEach((e, i) => {
+      if (!map.has(e.id)) {
+        map.set(e.id, {
+          x: typeof e.position?.x === 'number' ? e.position.x : 160 + (i % 5) * 220,
+          y: typeof e.position?.y === 'number' ? e.position.y : 120 + Math.floor(i / 5) * 140,
+        });
+      } else if (e.position && dragRef.current.id !== e.id) {
+        map.set(e.id, { x: e.position.x, y: e.position.y });
+      }
+    });
+    for (const id of [...map.keys()]) {
+      if (!entities.some((e) => e.id === id)) map.delete(id);
+    }
+  }, [entities]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const labels = labelRef.current;
+    if (!canvas || !labels) return;
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, premultipliedAlpha: false });
+    if (!gl) {
+      console.warn('[ARGUS] WebGL2 unavailable');
+      return;
+    }
+    const lctx = labels.getContext('2d');
+    const nodeProg = program(gl, VERT, FRAG);
+    const lineProg = program(gl, LINE_VERT, LINE_FRAG);
+    const nodeBuf = gl.createBuffer();
+    const lineBuf = gl.createBuffer();
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    let raf = 0;
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      labels.width = canvas.width;
+      labels.height = canvas.height;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    };
+    resize();
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
+
+    const screenToWorld = (sx: number, sy: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = sx - rect.left;
+      const y = sy - rect.top;
+      const cam = camRef.current;
+      return {
+        x: (x - canvas.clientWidth / 2) / cam.zoom + cam.x,
+        y: (y - canvas.clientHeight / 2) / cam.zoom + cam.y,
+      };
+    };
+
+    const hit = (wx: number, wy: number) => {
+      const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
+      const hw = 84 * scale;
+      const hh = 28 * scale;
+      let best: string | null = null;
+      for (const e of entities) {
+        const p = posRef.current.get(e.id);
+        if (!p) continue;
+        if (Math.abs(wx - p.x) <= hw && Math.abs(wy - p.y) <= hh) best = e.id;
+      }
+      return best;
+    };
+
+    const draw = () => {
+      const dpr = canvas.width / Math.max(1, canvas.clientWidth);
+      const bg = theme === 'light' ? [0.97, 0.97, 0.96, 1] : theme === 'amoled' ? [0, 0, 0, 1] : [0.06, 0.08, 0.11, 1];
+      gl.clearColor(bg[0], bg[1], bg[2], 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      const cam = camRef.current;
+      const res: [number, number] = [canvas.width, canvas.height];
+      const camPx: [number, number] = [cam.x, cam.y];
+      const zoom = cam.zoom * dpr;
+
+      const path = highlightedPath || [];
+      const focus = focusMode && selectedEntityId
+        ? new Set([selectedEntityId, ...relationships.filter((r) => r.sourceId === selectedEntityId || r.targetId === selectedEntityId).flatMap((r) => [r.sourceId, r.targetId])])
+        : null;
+
+      const lineVerts: number[] = [];
+      const edgeRgb = hexToRgba(edgeColor || '#94a3b8', 0.85);
+      const accent = hexToRgba(accentColor || '#526C8C', 1);
+      for (const r of relationships) {
+        const a = posRef.current.get(r.sourceId);
+        const b = posRef.current.get(r.targetId);
+        if (!a || !b) continue;
+        const onPath = path.includes(r.sourceId) && path.includes(r.targetId);
+        const dim = focus && !(focus.has(r.sourceId) && focus.has(r.targetId));
+        const c = onPath ? accent : edgeRgb;
+        const alpha = dim ? 0.08 : c[3];
+        lineVerts.push(a.x, a.y, c[0], c[1], c[2], alpha, b.x, b.y, c[0], c[1], c[2], alpha);
+      }
+      gl.useProgram(lineProg);
+      gl.uniform2f(gl.getUniformLocation(lineProg, 'uResolution'), res[0], res[1]);
+      gl.uniform2f(gl.getUniformLocation(lineProg, 'uCamera'), camPx[0], camPx[1]);
+      gl.uniform1f(gl.getUniformLocation(lineProg, 'uZoom'), zoom);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lineVerts), gl.DYNAMIC_DRAW);
+      const lp = gl.getAttribLocation(lineProg, 'aPos');
+      const lc = gl.getAttribLocation(lineProg, 'aColor');
+      gl.enableVertexAttribArray(lp);
+      gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(lc);
+      gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 24, 8);
+      gl.lineWidth(1);
+      gl.drawArrays(gl.LINES, 0, lineVerts.length / 6);
+
+      const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
+      const w = 168 * scale;
+      const h = 56 * scale;
+      const nodeVerts: number[] = [];
+      const quad = [
+        [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5],
+        [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5],
+      ];
+      for (const e of entities) {
+        const p = posRef.current.get(e.id);
+        if (!p) continue;
+        const selected = e.id === selectedEntityId || path.includes(e.id);
+        const dim = focus ? !focus.has(e.id) : false;
+        const col = hexToRgba(nodeColor(e, entityColors), dim ? 0.18 : selected ? 1 : 0.92);
+        for (const [qx, qy] of quad) {
+          nodeVerts.push(qx, qy, p.x, p.y, w, h, col[0], col[1], col[2], col[3]);
+        }
+      }
+      gl.useProgram(nodeProg);
+      gl.uniform2f(gl.getUniformLocation(nodeProg, 'uResolution'), res[0], res[1]);
+      gl.uniform2f(gl.getUniformLocation(nodeProg, 'uCamera'), camPx[0], camPx[1]);
+      gl.uniform1f(gl.getUniformLocation(nodeProg, 'uZoom'), zoom);
+      gl.bindBuffer(gl.ARRAY_BUFFER, nodeBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(nodeVerts), gl.DYNAMIC_DRAW);
+      const stride = 40;
+      const bind = (name: string, size: number, offset: number) => {
+        const loc = gl.getAttribLocation(nodeProg, name);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, offset);
+      };
+      bind('aPos', 2, 0);
+      bind('aCenter', 2, 8);
+      bind('aSize', 2, 16);
+      bind('aColor', 4, 24);
+      gl.drawArrays(gl.TRIANGLES, 0, nodeVerts.length / 10);
+
+      if (lctx && showLabels) {
+        lctx.setTransform(1, 0, 0, 1, 0, 0);
+        lctx.clearRect(0, 0, labels.width, labels.height);
+        lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lctx.font = `${11 * scale}px Inter, system-ui, sans-serif`;
+        lctx.textBaseline = 'middle';
+        for (const e of entities) {
+          const p = posRef.current.get(e.id);
+          if (!p) continue;
+          const sx = (p.x - cam.x) * cam.zoom + canvas.clientWidth / 2;
+          const sy = (p.y - cam.y) * cam.zoom + canvas.clientHeight / 2;
+          if (sx < -200 || sy < -40 || sx > canvas.clientWidth + 200 || sy > canvas.clientHeight + 40) continue;
+          const dim = focus ? !focus.has(e.id) : false;
+          lctx.globalAlpha = dim ? 0.25 : 1;
+          lctx.fillStyle = theme === 'light' ? '#5b6166' : '#c9a36a';
+          lctx.font = `600 ${9 * scale}px ui-monospace, monospace`;
+          lctx.fillText(e.type, sx - w * 0.42, sy - 10 * scale);
+          lctx.fillStyle = theme === 'light' ? '#1c1b1f' : '#ece8e1';
+          lctx.font = `560 ${12 * scale}px Inter, system-ui, sans-serif`;
+          const title = (e.label || e.id).slice(0, 28);
+          lctx.fillText(title, sx - w * 0.42, sy + 6 * scale);
+        }
+        lctx.globalAlpha = 1;
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+
+    const onWheel = (ev: WheelEvent) => {
+      ev.preventDefault();
+      const before = screenToWorld(ev.clientX, ev.clientY);
+      const cam = camRef.current;
+      const next = Math.min(2.8, Math.max(0.18, cam.zoom * (ev.deltaY > 0 ? 0.92 : 1.08)));
+      cam.zoom = next;
+      const after = screenToWorld(ev.clientX, ev.clientY);
+      cam.x += before.x - after.x;
+      cam.y += before.y - after.y;
+    };
+    const onDown = (ev: PointerEvent) => {
+      const world = screenToWorld(ev.clientX, ev.clientY);
+      const id = hit(world.x, world.y);
+      const pan = canvasTool === 'hand' || ev.button === 1 || ev.shiftKey || !id;
+      dragRef.current = {
+        id: pan ? null : id,
+        pan,
+        sx: ev.clientX,
+        sy: ev.clientY,
+        ox: pan ? camRef.current.x : posRef.current.get(id!)?.x || 0,
+        oy: pan ? camRef.current.y : posRef.current.get(id!)?.y || 0,
+        moved: false,
+      };
+      canvas.setPointerCapture(ev.pointerId);
+    };
+    const onMove = (ev: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d.pan && !d.id) return;
+      const dx = (ev.clientX - d.sx) / camRef.current.zoom;
+      const dy = (ev.clientY - d.sy) / camRef.current.zoom;
+      if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) > 3) d.moved = true;
+      if (d.pan) {
+        camRef.current.x = d.ox - dx;
+        camRef.current.y = d.oy - dy;
+      } else if (d.id && !(pinnedNodeIds || []).includes(d.id)) {
+        posRef.current.set(d.id, { x: d.ox + dx, y: d.oy + dy });
+      }
+    };
+    const onUp = (ev: PointerEvent) => {
+      const d = dragRef.current;
+      if (d.id && d.moved) {
+        const p = posRef.current.get(d.id);
+        if (p) {
+          updateEntityPosition(d.id, p);
+          pushHistory(`Move ${d.id}`);
+        }
+      } else if (!d.moved) {
+        const world = screenToWorld(ev.clientX, ev.clientY);
+        const id = hit(world.x, world.y);
+        const now = Date.now();
+        if (!id && now - lastClick.current < 320) {
+          emitCanvasDblclick({ flowX: world.x, flowY: world.y, screenX: ev.clientX, screenY: ev.clientY });
+          lastClick.current = 0;
+        } else {
+          lastClick.current = now;
+          if (canvasTool === 'connect' && selectedEntityId && id && id !== selectedEntityId && activeCaseId) {
+            const rel: Relationship = {
+              id: `rel-${Date.now()}`,
+              type: 'related_to',
+              sourceId: selectedEntityId,
+              targetId: id,
+              caseId: activeCaseId,
+              properties: {},
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            };
+            addRelationship(rel);
+          }
+          setSelectedEntity(id);
+          setSelectedEntities(id ? [id] : []);
+        }
+      }
+      dragRef.current = { id: null, pan: false, sx: 0, sy: 0, ox: 0, oy: 0, moved: false };
+    };
+
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    canvas.addEventListener('pointerdown', onDown);
+    canvas.addEventListener('pointermove', onMove);
+    canvas.addEventListener('pointerup', onUp);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      canvas.removeEventListener('wheel', onWheel);
+      canvas.removeEventListener('pointerdown', onDown);
+      canvas.removeEventListener('pointermove', onMove);
+      canvas.removeEventListener('pointerup', onUp);
+      gl.deleteProgram(nodeProg);
+      gl.deleteProgram(lineProg);
+      gl.deleteBuffer(nodeBuf);
+      gl.deleteBuffer(lineBuf);
+    };
+  }, [
+    entities,
+    relationships,
+    selectedEntityId,
+    highlightedPath,
+    pinnedNodeIds,
+    accentColor,
+    edgeColor,
+    theme,
+    entityColors,
+    showLabels,
+    focusMode,
+    nodeSize,
+    canvasTool,
+    activeCaseId,
+    updateEntityPosition,
+    pushHistory,
+    addRelationship,
+    setSelectedEntity,
+    setSelectedEntities,
+  ]);
+
+  return (
+    <div className="graph-surface" style={{ width: '100%', height: '100%', position: 'relative', background: 'var(--graph-bg, #10141b)' }}>
+      <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }} />
+      <canvas ref={labelRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', left: 10, bottom: 10, fontSize: 11, color: '#8a8478', pointerEvents: 'none' }}>WebGL</div>
+    </div>
+  );
+}
