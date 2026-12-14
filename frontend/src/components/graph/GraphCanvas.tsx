@@ -58,8 +58,14 @@ export default function GraphCanvas() {
   const graphSearchQuery = useStore((s) => s.graphSearchQuery);
   const typeFilters = useStore((s) => s.typeFilters);
   const pinnedNodeIds = useStore((s) => s.pinnedNodeIds);
-  const graphSettings = useStore((s) => s.graphSettings);
-  const appearance = useStore((s) => s.appearance);
+  const edgeStyleSetting = useStore((s) => s.edgeStyleSetting);
+  const edgeVariant = useStore((s) => s.edgeVariant);
+  const edgeThickness = useStore((s) => s.edgeThickness);
+  const showLabels = useStore((s) => s.showLabels);
+  const focusMode = useStore((s) => s.focusMode);
+  const accentColor = useStore((s) => s.accentColor);
+  const edgeColor = useStore((s) => s.edgeColor);
+  const theme = useStore((s) => s.theme);
   const addRelationship = useStore((s) => s.addRelationship);
   const updateEntityPosition = useStore((s) => s.updateEntityPosition);
   const pushHistory = useStore((s) => s.pushHistory);
@@ -108,9 +114,9 @@ export default function GraphCanvas() {
   const filteredIdKey = useMemo(() => filteredEntities.map((e) => e.id).sort().join(','), [filteredEntities]);
   const filteredIds = useMemo(() => new Set(filteredIdKey ? filteredIdKey.split(',') : []), [filteredIdKey]);
   const edgeType = useMemo(() => {
-    const t = graphSettings.edgeStyle || 'smoothstep';
+    const t = edgeStyleSetting || 'smoothstep';
     return VALID_EDGE_TYPES.has(t) ? t : 'smoothstep';
-  }, [graphSettings.edgeStyle]);
+  }, [edgeStyleSetting]);
   const pathKey = useMemo(() => (highlightedPath || []).join(','), [highlightedPath]);
   const pinKey = useMemo(() => (pinnedNodeIds || []).join(','), [pinnedNodeIds]);
   const temporalKey = `${temporalEnabled}|${temporalFrom}|${temporalTo}|${keepUndated}`;
@@ -119,13 +125,13 @@ export default function GraphCanvas() {
       [
         pathKey,
         edgeType,
-        graphSettings.edgeVariant,
-        graphSettings.edgeThickness,
-        graphSettings.showLabels ? '1' : '0',
-        appearance.accentColor,
-        appearance.edgeColor,
+        edgeVariant,
+        edgeThickness,
+        showLabels ? '1' : '0',
+        accentColor,
+        edgeColor,
       ].join('|'),
-    [pathKey, edgeType, graphSettings.edgeVariant, graphSettings.edgeThickness, graphSettings.showLabels, appearance.accentColor, appearance.edgeColor]
+    [pathKey, edgeType, edgeVariant, edgeThickness, showLabels, accentColor, edgeColor]
   );
   const structureKey = useMemo(() => {
     const rids = relationships
@@ -200,11 +206,13 @@ export default function GraphCanvas() {
   }, [filteredEntities, selectedEntityId, highlightedPath, pinnedNodeIds, evidenceRollup]);
 
   const makeEdges = useCallback((): Edge[] => {
-    const accent = appearance.accentColor || '#526C8C';
-    const stroke = appearance.edgeColor || '#94a3b8';
-    const variant = graphSettings.edgeVariant || 'solid';
-    const baseWidth = graphSettings.edgeThickness || 1.5;
+    const accent = accentColor || '#526C8C';
+    const stroke = edgeColor || '#94a3b8';
+    const variant = edgeVariant || 'solid';
+    const baseWidth = edgeThickness || 1.5;
     const path = highlightedPath || [];
+    const animBudget = device.maxAnimatedEdges || 0;
+    let animLeft = animBudget;
     return relationships
       .filter((r) => filteredIds.has(r.sourceId) && filteredIds.has(r.targetId))
       .map((r) => {
@@ -221,7 +229,7 @@ export default function GraphCanvas() {
               : 'unknown';
         const dashed =
           variant === 'dashed' || lineStyle === 'dashed' || status === 'assumed' || status === 'unknown';
-        const animated = variant === 'animated' || lineStyle === 'animated' || inPath;
+        const animated = !device.reduceMotion && (variant === 'animated' || lineStyle === 'animated' || inPath);
         const statusColor =
           status === 'confirmed' ? '#36856d' : status === 'assumed' ? '#c28a38' : stroke;
         const color = inPath ? accent : statusColor;
@@ -232,9 +240,9 @@ export default function GraphCanvas() {
           target: String(r.targetId),
           sourceHandle: normalizeHandleId(r.properties?.sourceHandle),
           targetHandle: normalizeHandleId(r.properties?.targetHandle),
-          label: graphSettings.showLabels ? RELATIONSHIP_LABELS[r.type] || r.type : undefined,
+          label: showLabels ? RELATIONSHIP_LABELS[r.type] || r.type : undefined,
           type: edgeType === 'simplebezier' ? 'default' : edgeType,
-          animated: device.reduceMotion ? false : animated,
+          animated: animLeft > 0 && animated ? (animLeft--, true) : false,
           style: {
             stroke: color,
             strokeWidth: width,
@@ -243,9 +251,9 @@ export default function GraphCanvas() {
           labelStyle: { fill: '#777B80', fontSize: 10, fontWeight: 500 },
           labelBgStyle: {
             fill:
-              appearance.theme === 'dark'
+              theme === 'dark'
                 ? '#151b22'
-                : appearance.theme === 'amoled'
+                : theme === 'amoled'
                   ? '#0a0a0a'
                   : '#ffffff',
             fillOpacity: 0.96,
@@ -261,12 +269,12 @@ export default function GraphCanvas() {
     relationships,
     filteredIds,
     highlightedPath,
-    graphSettings.edgeVariant,
-    graphSettings.edgeThickness,
-    graphSettings.showLabels,
-    appearance.accentColor,
-    appearance.edgeColor,
-    appearance.theme,
+    edgeVariant,
+    edgeThickness,
+    showLabels,
+    accentColor,
+    edgeColor,
+    theme,
     edgeType,
     device.reduceMotion,
   ]);
@@ -318,14 +326,14 @@ export default function GraphCanvas() {
   }, [styleKey, structureKey, makeEdges, setEdges]);
 
   const neighborIds = useMemo(() => {
-    if (!selectedEntityId || !graphSettings.focusMode) return null;
+    if (!selectedEntityId || !focusMode) return null;
     const s = new Set<string>([selectedEntityId]);
     for (const r of relationships) {
       if (r.sourceId === selectedEntityId) s.add(r.targetId);
       if (r.targetId === selectedEntityId) s.add(r.sourceId);
     }
     return s;
-  }, [selectedEntityId, relationships, graphSettings.focusMode]);
+  }, [selectedEntityId, relationships, focusMode]);
 
   const neighborKey = useMemo(
     () => (neighborIds ? [...neighborIds].sort().join(',') : ''),
@@ -419,7 +427,6 @@ export default function GraphCanvas() {
       for (const ch of changes) {
         if (ch.type === 'position' && 'position' in ch && ch.position && ch.id) {
           pendingPosRef.current.set(ch.id, ch.position);
-          canvasEngine.upsertEntityObject(ch.id, ch.position.x, ch.position.y);
           moved = true;
           if (ch.dragging === false) {
             if (posTimerRef.current) {
@@ -498,8 +505,13 @@ export default function GraphCanvas() {
     setSelectedRelationship,
   ]);
 
+  const viewportRaf = useRef(0);
   const onViewportChange = useCallback((vp: Viewport) => {
-    canvasEngine.setViewport({ x: vp.x, y: vp.y, zoom: vp.zoom });
+    if (viewportRaf.current) return;
+    viewportRaf.current = requestAnimationFrame(() => {
+      viewportRaf.current = 0;
+      canvasEngine.setViewport({ x: vp.x, y: vp.y, zoom: vp.zoom });
+    });
   }, []);
 
   const onConnect = useCallback(
@@ -580,7 +592,7 @@ export default function GraphCanvas() {
     [dblTap, emitAtClient]
   );
 
-  const onlyRenderVisible = device.onlyRenderVisible || filteredEntities.length > 20;
+  const onlyRenderVisible = device.onlyRenderVisible || device.coarsePointer || filteredEntities.length > 8;
 
   return (
     <div
@@ -607,9 +619,13 @@ export default function GraphCanvas() {
         connectionMode={ConnectionMode.Loose}
         selectionMode={SelectionMode.Partial}
         onlyRenderVisibleElements={onlyRenderVisible}
+        elevateNodesOnSelect={false}
+        nodesFocusable={false}
+        edgesFocusable={false}
+        elementsSelectable
         proOptions={{ hideAttribution: true }}
       >
-        <Background variant={BackgroundVariant.Dots} gap={18} size={1} />
+        <Background variant={BackgroundVariant.Dots} gap={22} size={0.8} />
         <Controls showInteractive={false} />
         {device.showMinimap && (
           <MiniMap
@@ -617,7 +633,7 @@ export default function GraphCanvas() {
             zoomable
             style={{ width: 120, height: 80 }}
             maskColor={
-              appearance.theme === 'light' ? 'rgba(247,247,245,0.7)' : 'rgba(15,23,42,0.8)'
+              theme === 'light' ? 'rgba(247,247,245,0.7)' : 'rgba(15,23,42,0.8)'
             }
           />
         )}
