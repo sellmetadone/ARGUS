@@ -228,7 +228,7 @@ export default function GraphWebGL() {
 
     const draw = () => {
       const dpr = canvas.width / Math.max(1, canvas.clientWidth);
-      const bg = theme === 'light' ? [0.97, 0.97, 0.96, 1] : theme === 'amoled' ? [0, 0, 0, 1] : [0.06, 0.08, 0.11, 1];
+      const bg = theme === 'light' ? [0.97, 0.96, 0.99, 1] : theme === 'amoled' ? [0, 0, 0, 1] : [0.043, 0.035, 0.071, 1];
       gl.clearColor(bg[0], bg[1], bg[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       const cam = camRef.current;
@@ -319,10 +319,10 @@ export default function GraphWebGL() {
           if (sx < -200 || sy < -40 || sx > canvas.clientWidth + 200 || sy > canvas.clientHeight + 40) continue;
           const dim = focus ? !focus.has(e.id) : false;
           lctx.globalAlpha = dim ? 0.25 : 1;
-          lctx.fillStyle = theme === 'light' ? '#5b6166' : '#c9a36a';
+          lctx.fillStyle = theme === 'light' ? '#5b5670' : '#b0a3fb';
           lctx.font = `600 ${9 * scale}px ui-monospace, monospace`;
           lctx.fillText(e.type, sx - w * 0.42, sy - 10 * scale);
-          lctx.fillStyle = theme === 'light' ? '#1c1b1f' : '#ece8e1';
+          lctx.fillStyle = theme === 'light' ? '#1c1b22' : '#ececef';
           lctx.font = `560 ${12 * scale}px Inter, system-ui, sans-serif`;
           const title = (e.label || e.id).slice(0, 28);
           lctx.fillText(title, sx - w * 0.42, sy + 6 * scale);
@@ -451,7 +451,8 @@ export default function GraphWebGL() {
     <div className="graph-surface" style={{ width: '100%', height: '100%', position: 'relative', background: 'var(--graph-bg, #10141b)' }}>
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }} />
       <canvas ref={labelRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
-      <div style={{ position: 'absolute', left: 10, bottom: 10, fontSize: 11, color: '#8a8478', pointerEvents: 'none' }}>WebGL</div>
+      <div className="graph-vignette" />
+      <div className="graph-webgl-badge">WebGL</div>
     </div>
   );
 }

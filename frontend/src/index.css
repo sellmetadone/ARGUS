@@ -6,10 +6,10 @@
 /* ---------- M3 baseline (light) ---------- */
 :root {
   /* Color roles (M3) */
-  --md-sys-color-primary: #8C5A22;
+  --md-sys-color-primary: #7566D9;
   --md-sys-color-on-primary: #FFFFFF;
-  --md-sys-color-primary-container: #F4E3C4;
-  --md-sys-color-on-primary-container: #2A1A06;
+  --md-sys-color-primary-container: #E4E0FE;
+  --md-sys-color-on-primary-container: #2E2860;
 
   --md-sys-color-secondary: #545F70;
   --md-sys-color-on-secondary: #FFFFFF;
@@ -110,15 +110,15 @@
 
 html[data-theme='dark'],
 [data-theme='dark'] {
-  --md-sys-color-primary: #E0B56A;
-  --md-sys-color-on-primary: #2A1A06;
-  --md-sys-color-primary-container: #4A3414;
-  --md-sys-color-on-primary-container: #F6E6C8;
+  --md-sys-color-primary: #9C8FFB;
+  --md-sys-color-on-primary: #1A1330;
+  --md-sys-color-primary-container: #2E2860;
+  --md-sys-color-on-primary-container: #E4E0FE;
 
-  --md-sys-color-secondary: #C8BEB0;
-  --md-sys-color-on-secondary: #2A241C;
-  --md-sys-color-secondary-container: #3A332A;
-  --md-sys-color-on-secondary-container: #E8DFD2;
+  --md-sys-color-secondary: #C4C0D4;
+  --md-sys-color-on-secondary: #1C1828;
+  --md-sys-color-secondary-container: #2A2638;
+  --md-sys-color-on-secondary-container: #E6E1F2;
 
   --md-sys-color-tertiary: #D6BEE4;
   --md-sys-color-on-tertiary: #3B2948;
@@ -130,21 +130,21 @@ html[data-theme='dark'],
   --md-sys-color-error-container: #93000A;
   --md-sys-color-on-error-container: #FFDAD6;
 
-  --md-sys-color-surface: #0C0F14;
-  --md-sys-color-on-surface: #ECE7DF;
-  --md-sys-color-surface-dim: #0C0F14;
-  --md-sys-color-surface-bright: #2A3140;
-  --md-sys-color-surface-container-lowest: #080B10;
-  --md-sys-color-surface-container-low: #12171F;
-  --md-sys-color-surface-container: #161B23;
-  --md-sys-color-surface-container-high: #1E2530;
-  --md-sys-color-surface-container-highest: #2A3140;
-  --md-sys-color-on-surface-variant: #A39B90;
-  --md-sys-color-outline: #6E675E;
-  --md-sys-color-outline-variant: #2C3544;
-  --md-sys-color-inverse-surface: #ECE7DF;
-  --md-sys-color-inverse-on-surface: #1C1915;
-  --md-sys-color-canvas: #10141B;
+  --md-sys-color-surface: #0A0A0C;
+  --md-sys-color-on-surface: #ECECEF;
+  --md-sys-color-surface-dim: #0A0A0C;
+  --md-sys-color-surface-bright: #26262B;
+  --md-sys-color-surface-container-lowest: #07060C;
+  --md-sys-color-surface-container-low: #12111A;
+  --md-sys-color-surface-container: #17171A;
+  --md-sys-color-surface-container-high: #1C1C20;
+  --md-sys-color-surface-container-highest: #26262B;
+  --md-sys-color-on-surface-variant: #A1A1AA;
+  --md-sys-color-outline: #6B6880;
+  --md-sys-color-outline-variant: rgba(255, 255, 255, 0.1);
+  --md-sys-color-inverse-surface: #ECECEF;
+  --md-sys-color-inverse-on-surface: #17171A;
+  --md-sys-color-canvas: #0B0912;
 
   --md-sys-elevation-1: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
   --md-sys-elevation-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -181,7 +181,7 @@ html[data-theme='amoled'],
 html, body, #root { height: 100%; margin: 0; }
 
 body {
-  font-family: "IBM Plex Sans", Inter, system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: var(--md-sys-color-surface);
   color: var(--md-sys-color-on-surface);
   font-size: var(--md-sys-typescale-body-small-size);
