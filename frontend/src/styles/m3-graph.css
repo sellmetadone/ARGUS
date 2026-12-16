@@ -1,7 +1,12 @@
 /* ARGUS graph — stronger card styles (wins over index.css) */
 
 .graph-surface .react-flow__background {
-  opacity: 0.4;
+  opacity: 0.55;
+}
+.graph-surface {
+  background-color: var(--md-sys-color-canvas);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--md-sys-color-primary) 28%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 .react-flow__node .argus-entity-node,
