@@ -44,22 +44,19 @@ void main() {
   float alpha = 1.0 - smoothstep(-aa, aa, dist);
   if (alpha < 0.02) discard;
 
-  // liquid glass fill: translucent white over the dark board
-  vec3 glass = vec3(1.0, 1.0, 1.0);
-  float glassA = vSelected > 0.5 ? 0.14 : 0.07;
-  vec3 fill = glass * glassA;
+  // solid readable card
+  vec3 fill = vec3(0.11, 0.09, 0.16);
+  if (vSelected > 0.5) fill = vec3(0.16, 0.13, 0.24);
 
-  // left accent strip
-  float strip = smoothstep(0.07, 0.045, vUv.x);
-  fill = mix(fill, vColor.rgb, strip * 0.85);
+  float strip = smoothstep(0.09, 0.06, vUv.x);
+  fill = mix(fill, vColor.rgb, strip);
 
-  // border
-  float border = 1.0 - smoothstep(0.0, aa * 1.4, abs(dist));
-  vec3 borderCol = vSelected > 0.5 ? vColor.rgb : vec3(1.0);
-  float borderA = vSelected > 0.5 ? 0.9 : 0.16;
+  float border = 1.0 - smoothstep(0.0, aa * 1.6, abs(dist));
+  vec3 borderCol = vSelected > 0.5 ? vColor.rgb : vec3(0.62, 0.55, 0.82);
+  float borderA = vSelected > 0.5 ? 1.0 : 0.55;
 
   vec3 rgb = mix(fill, borderCol, border * borderA);
-  float a = max(glassA, border * borderA) * alpha;
+  float a = alpha;
   outColor = vec4(rgb, a);
 }
 `;
@@ -125,15 +122,17 @@ export default function GraphWebGL() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const labelRef = useRef<HTMLCanvasElement>(null);
   const camRef = useRef<Camera>({ x: 0, y: 0, zoom: 1 });
-  const dragRef = useRef<{ id: string | null; pan: boolean; sx: number; sy: number; ox: number; oy: number; moved: boolean }>({
+  const dragRef = useRef<{ id: string | null; pan: boolean; linking: boolean; sx: number; sy: number; ox: number; oy: number; moved: boolean }>({
     id: null,
     pan: false,
+    linking: false,
     sx: 0,
     sy: 0,
     ox: 0,
     oy: 0,
     moved: false,
   });
+  const linkRef = useRef<{ from: string | null; x: number; y: number }>({ from: null, x: 0, y: 0 });
   const lastClick = useRef(0);
 
   const activeCaseId = useStore((s) => s.activeCaseId);
@@ -263,8 +262,25 @@ export default function GraphWebGL() {
         : null;
 
       const lineVerts: number[] = [];
-      const edgeRgb = hexToRgba(edgeColor || '#a78bfa', 0.55);
-      const accent = hexToRgba(accentColor || '#8b5cf6', 0.9);
+      const edgeRgb = hexToRgba(edgeColor || '#c4b5fd', 0.85);
+      const accent = hexToRgba(accentColor || '#a78bfa', 1);
+      const pushEdge = (ax: number, ay: number, bx: number, by: number, c: [number, number, number, number], alpha: number) => {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / len) * 1.6;
+        const ny = (dx / len) * 1.6;
+        const col = [c[0], c[1], c[2], alpha];
+        // thick line as two triangles
+        lineVerts.push(
+          ax + nx, ay + ny, col[0], col[1], col[2], col[3],
+          ax - nx, ay - ny, col[0], col[1], col[2], col[3],
+          bx + nx, by + ny, col[0], col[1], col[2], col[3],
+          ax - nx, ay - ny, col[0], col[1], col[2], col[3],
+          bx - nx, by - ny, col[0], col[1], col[2], col[3],
+          bx + nx, by + ny, col[0], col[1], col[2], col[3],
+        );
+      };
       for (const r of relationships) {
         const a = posRef.current.get(r.sourceId);
         const b = posRef.current.get(r.targetId);
@@ -272,8 +288,12 @@ export default function GraphWebGL() {
         const onPath = path.includes(r.sourceId) && path.includes(r.targetId);
         const dim = focus && !(focus.has(r.sourceId) && focus.has(r.targetId));
         const c = onPath ? accent : edgeRgb;
-        const alpha = dim ? 0.08 : c[3];
-        lineVerts.push(a.x, a.y, c[0], c[1], c[2], alpha, b.x, b.y, c[0], c[1], c[2], alpha);
+        pushEdge(a.x, a.y, b.x, b.y, c, dim ? 0.12 : c[3]);
+      }
+      const link = linkRef.current;
+      if (link.from) {
+        const a = posRef.current.get(link.from);
+        if (a) pushEdge(a.x, a.y, link.x, link.y, accent, 0.95);
       }
       gl.useProgram(lineProg);
       gl.uniform2f(gl.getUniformLocation(lineProg, 'uResolution'), res[0], res[1]);
@@ -287,8 +307,7 @@ export default function GraphWebGL() {
       gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 24, 0);
       gl.enableVertexAttribArray(lc);
       gl.vertexAttribPointer(lc, 4, gl.FLOAT, false, 24, 8);
-      gl.lineWidth(1);
-      gl.drawArrays(gl.LINES, 0, lineVerts.length / 6);
+      gl.drawArrays(gl.TRIANGLES, 0, lineVerts.length / 6);
 
       const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
       const w = 176 * scale;
@@ -368,16 +387,30 @@ export default function GraphWebGL() {
     const onDown = (ev: PointerEvent) => {
       const world = screenToWorld(ev.clientX, ev.clientY);
       const id = hit(world.x, world.y);
-      const pan = canvasTool === 'hand' || ev.button === 1 || ev.shiftKey || !id;
+      let linking = false;
+      if (id) {
+        const p = posRef.current.get(id);
+        const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
+        const halfW = 88 * scale;
+        const nearRight = p ? world.x > p.x + halfW * 0.55 : false;
+        linking = canvasTool === 'connect' || ev.altKey || nearRight;
+      }
+      const pan = !linking && (canvasTool === 'hand' || ev.button === 1 || ev.shiftKey || !id);
       dragRef.current = {
         id: pan ? null : id,
         pan,
+        linking,
         sx: ev.clientX,
         sy: ev.clientY,
         ox: pan ? camRef.current.x : posRef.current.get(id!)?.x || 0,
         oy: pan ? camRef.current.y : posRef.current.get(id!)?.y || 0,
         moved: false,
       };
+      if (linking && id) {
+        linkRef.current = { from: id, x: world.x, y: world.y };
+      } else {
+        linkRef.current = { from: null, x: 0, y: 0 };
+      }
       canvas.setPointerCapture(ev.pointerId);
     };
     const onMove = (ev: PointerEvent) => {
@@ -386,6 +419,11 @@ export default function GraphWebGL() {
       const dx = (ev.clientX - d.sx) / camRef.current.zoom;
       const dy = (ev.clientY - d.sy) / camRef.current.zoom;
       if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) > 3) d.moved = true;
+      if (d.linking && d.id) {
+        const world = screenToWorld(ev.clientX, ev.clientY);
+        linkRef.current = { from: d.id, x: world.x, y: world.y };
+        return;
+      }
       if (d.pan) {
         camRef.current.x = d.ox - dx;
         camRef.current.y = d.oy - dy;
@@ -395,39 +433,44 @@ export default function GraphWebGL() {
     };
     const onUp = (ev: PointerEvent) => {
       const d = dragRef.current;
-      if (d.id && d.moved) {
+      const world = screenToWorld(ev.clientX, ev.clientY);
+      const id = hit(world.x, world.y);
+      if (d.linking && d.id) {
+        if (id && id !== d.id && activeCaseId) {
+          const rel: Relationship = {
+            id: `rel-${Date.now()}`,
+            type: 'related_to',
+            sourceId: d.id,
+            targetId: id,
+            caseId: activeCaseId,
+            properties: {},
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+          addRelationship(rel);
+        }
+        linkRef.current = { from: null, x: 0, y: 0 };
+        setSelectedEntity(id || d.id);
+        setSelectedEntities((id || d.id) ? [id || d.id] : []);
+      } else if (d.id && d.moved && !d.pan) {
         const p = posRef.current.get(d.id);
         if (p) {
           updateEntityPosition(d.id, p);
           pushHistory(`Move ${d.id}`);
         }
       } else if (!d.moved) {
-        const world = screenToWorld(ev.clientX, ev.clientY);
-        const id = hit(world.x, world.y);
         const now = Date.now();
         if (!id && now - lastClick.current < 320) {
           emitCanvasDblclick({ flowX: world.x, flowY: world.y, screenX: ev.clientX, screenY: ev.clientY });
           lastClick.current = 0;
         } else {
           lastClick.current = now;
-          if (canvasTool === 'connect' && selectedEntityId && id && id !== selectedEntityId && activeCaseId) {
-            const rel: Relationship = {
-              id: `rel-${Date.now()}`,
-              type: 'related_to',
-              sourceId: selectedEntityId,
-              targetId: id,
-              caseId: activeCaseId,
-              properties: {},
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-            };
-            addRelationship(rel);
-          }
           setSelectedEntity(id);
           setSelectedEntities(id ? [id] : []);
         }
       }
-      dragRef.current = { id: null, pan: false, sx: 0, sy: 0, ox: 0, oy: 0, moved: false };
+      dragRef.current = { id: null, pan: false, linking: false, sx: 0, sy: 0, ox: 0, oy: 0, moved: false };
+      linkRef.current = { from: null, x: 0, y: 0 };
     };
 
     canvas.addEventListener('wheel', onWheel, { passive: false });
