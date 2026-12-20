@@ -1,14 +1,34 @@
-/* Board glass — dark canvas, violet accent, frosted chrome. */
+/* Liquid glass — tokens matched to whiteboard.beer liquid-glass theme. */
+
+html[data-theme='dark'],
+html[data-theme='amoled'] {
+  --md-sys-color-primary: #8b5cf6;
+  --md-sys-color-on-primary: #1a1330;
+  --md-sys-color-surface: #0b0912;
+  --md-sys-color-on-surface: #f3effb;
+  --md-sys-color-on-surface-variant: #a99fc2;
+  --md-sys-color-canvas: #0b0912;
+  --md-sys-color-outline-variant: rgba(255, 255, 255, 0.1);
+  --accent: #8b5cf6;
+  --text: #f3effb;
+  --text-muted: #a99fc2;
+  --canvas: #0b0912;
+}
 
 html[data-theme='dark'] body,
 html[data-theme='amoled'] body {
-  background:
-    radial-gradient(1100px 480px at 50% -12%, rgba(120, 80, 200, 0.28), transparent 62%),
-    var(--md-sys-color-surface);
+  background-color: #0b0912;
+  background-image:
+    radial-gradient(1300px 560px at 50% -14%, rgba(120, 80, 200, 0.55), transparent 66%),
+    radial-gradient(900px 600px at -8% 4%, rgba(150, 100, 200, 0.22), transparent 60%),
+    linear-gradient(#1e1535, #110d1c 40%, #0b0912);
+  background-attachment: fixed;
+  color: #f3effb;
 }
 
 .graph-surface {
   background-color: #0b0912 !important;
+  background-image: none !important;
 }
 
 .graph-vignette {
@@ -16,8 +36,8 @@ html[data-theme='amoled'] body {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(900px 420px at 50% -8%, rgba(156, 143, 251, 0.2), transparent 58%),
-    radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.4), transparent 46%);
+    radial-gradient(900px 420px at 50% -8%, rgba(139, 92, 246, 0.18), transparent 58%),
+    radial-gradient(circle at 50% 120%, rgba(0, 0, 0, 0.35), transparent 46%);
 }
 
 .graph-webgl-badge {
@@ -28,49 +48,73 @@ html[data-theme='amoled'] body {
   font-size: 10px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(236, 236, 239, 0.45);
+  color: rgba(243, 239, 251, 0.4);
 }
 
 html[data-theme='dark'] .argus-sidebar,
 html[data-theme='dark'] .argus-top-app-bar,
+html[data-theme='dark'] .argus-footer,
 html[data-theme='amoled'] .argus-sidebar,
-html[data-theme='amoled'] .argus-top-app-bar {
-  background: rgba(20, 16, 32, 0.72);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  border-color: rgba(255, 255, 255, 0.08);
+html[data-theme='amoled'] .argus-top-app-bar,
+html[data-theme='amoled'] .argus-footer,
+html[data-theme='dark'] .object-inspector,
+html[data-theme='dark'] .argus-timeline,
+html[data-theme='dark'] .argus-overlay-panel,
+html[data-theme='dark'] .conn-editor {
+  background: rgba(255, 255, 255, 0.04) !important;
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f3effb;
 }
 
 html[data-theme='dark'] .argus-entity-node,
 html[data-theme='dark'] .canvas-dbl-menu,
 html[data-theme='dark'] .entity-type-menu,
-html[data-theme='dark'] .welcome-card {
+html[data-theme='dark'] .welcome-card,
+html[data-theme='dark'] .react-flow__controls,
+html[data-theme='dark'] .react-flow__minimap {
   background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35) !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28) !important;
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
+  border-radius: 12px !important;
 }
 
 html[data-theme='dark'] .argus-entity-node:hover,
-html[data-theme='dark'] .welcome-menu-btn:hover {
+html[data-theme='dark'] .welcome-menu-btn:hover,
+html[data-theme='dark'] .canvas-dbl-menu button:hover {
   border-color: rgba(255, 255, 255, 0.28) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
 }
 
 html[data-theme='dark'] .argus-entity-node.is-active {
-  border-color: #9c8ffb !important;
-  box-shadow: 0 0 0 1px #9c8ffb, 0 16px 36px rgba(0, 0, 0, 0.4) !important;
+  border-color: #a78bfa !important;
+  box-shadow: 0 0 0 1px #a78bfa, 0 16px 36px rgba(0, 0, 0, 0.4) !important;
 }
 
-html[data-theme='dark'] .btn-filled {
-  background: rgba(124, 58, 237, 0.72);
-  color: #f5f3ff;
+html[data-theme='dark'] .btn-filled,
+html[data-theme='dark'] .btn-primary {
+  background: #8b5cf6 !important;
+  color: #f5f3ff !important;
 }
 
 html[data-theme='dark'] .argus-top-app-bar__search-input,
-html[data-theme='dark'] .welcome-menu-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+html[data-theme='dark'] .welcome-menu-btn,
+html[data-theme='dark'] .glass-input,
+html[data-theme='dark'] .object-inspector input,
+html[data-theme='dark'] .object-inspector select,
+html[data-theme='dark'] .object-inspector textarea {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f3effb !important;
+}
+
+html[data-theme='dark'] .welcome-screen {
+  background:
+    radial-gradient(1300px 560px at 50% -14%, rgba(120, 80, 200, 0.4), transparent 66%),
+    #0b0912 !important;
 }
 
 html[data-theme='dark'] ::selection {
