@@ -10,11 +10,13 @@ in vec2 aPos;
 in vec2 aCenter;
 in vec2 aSize;
 in vec4 aColor;
+in float aSelected;
 uniform vec2 uResolution;
 uniform vec2 uCamera;
 uniform float uZoom;
 out vec4 vColor;
 out vec2 vUv;
+out float vSelected;
 void main() {
   vec2 world = aCenter + aPos * aSize;
   vec2 screen = (world - uCamera) * uZoom + uResolution * 0.5;
@@ -23,6 +25,7 @@ void main() {
   gl_Position = vec4(ndc, 0.0, 1.0);
   vColor = aColor;
   vUv = aPos + 0.5;
+  vSelected = aSelected;
 }
 `;
 
@@ -30,16 +33,34 @@ const FRAG = `#version 300 es
 precision mediump float;
 in vec4 vColor;
 in vec2 vUv;
+in float vSelected;
 out vec4 outColor;
 void main() {
   vec2 d = abs(vUv - 0.5) * 2.0;
-  float r = 0.18;
+  float r = 0.22;
   vec2 q = d - (1.0 - r);
   float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
   float aa = fwidth(dist);
   float alpha = 1.0 - smoothstep(-aa, aa, dist);
   if (alpha < 0.02) discard;
-  outColor = vec4(vColor.rgb, vColor.a * alpha);
+
+  // liquid glass fill: translucent white over the dark board
+  vec3 glass = vec3(1.0, 1.0, 1.0);
+  float glassA = vSelected > 0.5 ? 0.14 : 0.07;
+  vec3 fill = glass * glassA;
+
+  // left accent strip
+  float strip = smoothstep(0.07, 0.045, vUv.x);
+  fill = mix(fill, vColor.rgb, strip * 0.85);
+
+  // border
+  float border = 1.0 - smoothstep(0.0, aa * 1.4, abs(dist));
+  vec3 borderCol = vSelected > 0.5 ? vColor.rgb : vec3(1.0);
+  float borderA = vSelected > 0.5 ? 0.9 : 0.16;
+
+  vec3 rgb = mix(fill, borderCol, border * borderA);
+  float a = max(glassA, border * borderA) * alpha;
+  outColor = vec4(rgb, a);
 }
 `;
 
@@ -97,7 +118,7 @@ function hexToRgba(hex: string, a = 1): [number, number, number, number] {
 }
 
 function nodeColor(entity: Entity, custom?: Record<string, string>) {
-  return custom?.[entity.type] || ENTITY_COLORS[entity.type as EntityType] || '#64748b';
+  return custom?.[entity.type] || ENTITY_COLORS[entity.type as EntityType] || '#8b5cf6';
 }
 
 export default function GraphWebGL() {
@@ -242,8 +263,8 @@ export default function GraphWebGL() {
         : null;
 
       const lineVerts: number[] = [];
-      const edgeRgb = hexToRgba(edgeColor || '#94a3b8', 0.85);
-      const accent = hexToRgba(accentColor || '#526C8C', 1);
+      const edgeRgb = hexToRgba(edgeColor || '#a78bfa', 0.55);
+      const accent = hexToRgba(accentColor || '#8b5cf6', 0.9);
       for (const r of relationships) {
         const a = posRef.current.get(r.sourceId);
         const b = posRef.current.get(r.targetId);
@@ -270,8 +291,8 @@ export default function GraphWebGL() {
       gl.drawArrays(gl.LINES, 0, lineVerts.length / 6);
 
       const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
-      const w = 168 * scale;
-      const h = 56 * scale;
+      const w = 176 * scale;
+      const h = 64 * scale;
       const nodeVerts: number[] = [];
       const quad = [
         [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5],
@@ -282,9 +303,10 @@ export default function GraphWebGL() {
         if (!p) continue;
         const selected = e.id === selectedEntityId || path.includes(e.id);
         const dim = focus ? !focus.has(e.id) : false;
-        const col = hexToRgba(nodeColor(e, entityColors), dim ? 0.18 : selected ? 1 : 0.92);
+        const col = hexToRgba(nodeColor(e, entityColors), dim ? 0.25 : 1);
+        const sel = selected ? 1 : 0;
         for (const [qx, qy] of quad) {
-          nodeVerts.push(qx, qy, p.x, p.y, w, h, col[0], col[1], col[2], col[3]);
+          nodeVerts.push(qx, qy, p.x, p.y, w, h, col[0], col[1], col[2], col[3], sel);
         }
       }
       gl.useProgram(nodeProg);
@@ -293,7 +315,7 @@ export default function GraphWebGL() {
       gl.uniform1f(gl.getUniformLocation(nodeProg, 'uZoom'), zoom);
       gl.bindBuffer(gl.ARRAY_BUFFER, nodeBuf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(nodeVerts), gl.DYNAMIC_DRAW);
-      const stride = 40;
+      const stride = 44;
       const bind = (name: string, size: number, offset: number) => {
         const loc = gl.getAttribLocation(nodeProg, name);
         gl.enableVertexAttribArray(loc);
@@ -303,13 +325,13 @@ export default function GraphWebGL() {
       bind('aCenter', 2, 8);
       bind('aSize', 2, 16);
       bind('aColor', 4, 24);
-      gl.drawArrays(gl.TRIANGLES, 0, nodeVerts.length / 10);
+      bind('aSelected', 1, 40);
+      gl.drawArrays(gl.TRIANGLES, 0, nodeVerts.length / 11);
 
       if (lctx && showLabels) {
         lctx.setTransform(1, 0, 0, 1, 0, 0);
         lctx.clearRect(0, 0, labels.width, labels.height);
         lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        lctx.font = `${11 * scale}px Inter, system-ui, sans-serif`;
         lctx.textBaseline = 'middle';
         for (const e of entities) {
           const p = posRef.current.get(e.id);
@@ -319,13 +341,13 @@ export default function GraphWebGL() {
           if (sx < -200 || sy < -40 || sx > canvas.clientWidth + 200 || sy > canvas.clientHeight + 40) continue;
           const dim = focus ? !focus.has(e.id) : false;
           lctx.globalAlpha = dim ? 0.25 : 1;
-          lctx.fillStyle = theme === 'light' ? '#5b5670' : '#b0a3fb';
-          lctx.font = `600 ${9 * scale}px ui-monospace, monospace`;
-          lctx.fillText(e.type, sx - w * 0.42, sy - 10 * scale);
-          lctx.fillStyle = theme === 'light' ? '#1c1b22' : '#ececef';
-          lctx.font = `560 ${12 * scale}px Inter, system-ui, sans-serif`;
+          lctx.fillStyle = theme === 'light' ? '#6d28d9' : '#a78bfa';
+          lctx.font = `600 ${9 * scale}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          lctx.fillText(e.type, sx - w * 0.38, sy - 11 * scale);
+          lctx.fillStyle = theme === 'light' ? '#1c1915' : '#f3effb';
+          lctx.font = `560 ${12 * scale}px -apple-system, Segoe UI, Roboto, sans-serif`;
           const title = (e.label || e.id).slice(0, 28);
-          lctx.fillText(title, sx - w * 0.42, sy + 6 * scale);
+          lctx.fillText(title, sx - w * 0.38, sy + 7 * scale);
         }
         lctx.globalAlpha = 1;
       }
@@ -448,7 +470,7 @@ export default function GraphWebGL() {
   ]);
 
   return (
-    <div className="graph-surface" style={{ width: '100%', height: '100%', position: 'relative', background: 'var(--graph-bg, #10141b)' }}>
+    <div className="graph-surface" style={{ width: '100%', height: '100%', position: 'relative', background: 'var(--graph-bg, #0b0912)' }}>
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }} />
       <canvas ref={labelRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
       <div className="graph-vignette" />
