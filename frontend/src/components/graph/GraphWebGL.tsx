@@ -44,27 +44,23 @@ void main() {
   float alpha = 1.0 - smoothstep(-aa, aa, dist);
   if (alpha < 0.01) discard;
 
-  // elevated card: dark base + soft top light
-  vec3 base = vec3(0.075, 0.075, 0.086);
-  vec3 lift = vec3(0.12, 0.115, 0.135);
-  vec3 fill = mix(base, lift, smoothstep(0.85, 0.15, vUv.y));
-  if (vSelected > 0.5) fill = mix(fill, vec3(0.16, 0.13, 0.22), 0.65);
+  vec3 base = vec3(0.09, 0.09, 0.105);
+  vec3 lift = vec3(0.145, 0.14, 0.165);
+  vec3 fill = mix(base, lift, smoothstep(1.0, 0.2, vUv.y));
+  if (vSelected > 0.5) fill = mix(fill, vec3(0.18, 0.14, 0.26), 0.7);
 
-  // left accent rail
-  float rail = 1.0 - smoothstep(0.045, 0.07, vUv.x);
-  fill = mix(fill, vColor.rgb, rail * 0.92);
+  float rail = 1.0 - smoothstep(0.028, 0.05, vUv.x);
+  fill = mix(fill, vColor.rgb, rail);
 
-  // right handle dot
-  vec2 h = (vUv - vec2(0.9, 0.5)) * vec2(5.2, 2.4);
-  float handle = 1.0 - smoothstep(0.55, 0.85, length(h));
+  vec2 h = (vUv - vec2(0.92, 0.5)) * vec2(6.5, 2.8);
+  float handle = 1.0 - smoothstep(0.45, 0.8, length(h));
 
-  // hairline border
-  float edge = 1.0 - smoothstep(0.0, aa * 1.8, abs(dist));
-  vec3 edgeCol = vSelected > 0.5 ? vColor.rgb : vec3(1.0);
-  float edgeA = vSelected > 0.5 ? 0.9 : 0.12;
+  float edge = 1.0 - smoothstep(0.0, aa * 2.0, abs(dist));
+  vec3 edgeCol = vSelected > 0.5 ? vColor.rgb : vec3(0.85);
+  float edgeA = vSelected > 0.5 ? 1.0 : 0.22;
 
   vec3 rgb = mix(fill, edgeCol, edge * edgeA);
-  rgb = mix(rgb, vec3(1.0), handle * 0.55);
+  rgb = mix(rgb, vec3(1.0), handle * 0.7);
   outColor = vec4(rgb, alpha);
 }
 `;
@@ -243,8 +239,8 @@ export default function GraphWebGL() {
 
     const hit = (wx: number, wy: number) => {
       const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
-      const hw = 84 * scale;
-      const hh = 28 * scale;
+      const hw = 110 * scale;
+      const hh = 38 * scale;
       let best: string | null = null;
       for (const e of entities) {
         const p = posRef.current.get(e.id);
@@ -270,24 +266,55 @@ export default function GraphWebGL() {
         : null;
 
       const lineVerts: number[] = [];
-      const edgeRgb = hexToRgba(edgeColor || '#c4b5fd', 0.85);
-      const accent = hexToRgba(accentColor || '#a78bfa', 1);
-      const pushEdge = (ax: number, ay: number, bx: number, by: number, c: [number, number, number, number], alpha: number) => {
-        const dx = bx - ax;
-        const dy = by - ay;
+      const edgeRgb = hexToRgba(edgeColor || '#d8b4fe', 0.95);
+      const accent = hexToRgba(accentColor || '#c4b5fd', 1);
+      const pushSeg = (ax: number, ay: number, bx: number, by: number, c: number[], w: number) => {
+        const dx = bx - ax, dy = by - ay;
         const len = Math.hypot(dx, dy) || 1;
-        const nx = (-dy / len) * 1.6;
-        const ny = (dx / len) * 1.6;
-        const col = [c[0], c[1], c[2], alpha];
-        // thick line as two triangles
+        const nx = (-dy / len) * w, ny = (dx / len) * w;
         lineVerts.push(
-          ax + nx, ay + ny, col[0], col[1], col[2], col[3],
-          ax - nx, ay - ny, col[0], col[1], col[2], col[3],
-          bx + nx, by + ny, col[0], col[1], col[2], col[3],
-          ax - nx, ay - ny, col[0], col[1], col[2], col[3],
-          bx - nx, by - ny, col[0], col[1], col[2], col[3],
-          bx + nx, by + ny, col[0], col[1], col[2], col[3],
+          ax + nx, ay + ny, c[0], c[1], c[2], c[3],
+          ax - nx, ay - ny, c[0], c[1], c[2], c[3],
+          bx + nx, by + ny, c[0], c[1], c[2], c[3],
+          ax - nx, ay - ny, c[0], c[1], c[2], c[3],
+          bx - nx, by - ny, c[0], c[1], c[2], c[3],
+          bx + nx, by + ny, c[0], c[1], c[2], c[3],
         );
+      };
+      const pushArrow = (x: number, y: number, dx: number, dy: number, c: number[]) => {
+        const len = Math.hypot(dx, dy) || 1;
+        const ux = dx / len, uy = dy / len;
+        const px = -uy, py = ux;
+        const tip = 11;
+        const wing = 6;
+        const bx = x - ux * tip, by = y - uy * tip;
+        lineVerts.push(
+          x, y, c[0], c[1], c[2], c[3],
+          bx + px * wing, by + py * wing, c[0], c[1], c[2], c[3],
+          bx - px * wing, by - py * wing, c[0], c[1], c[2], c[3],
+        );
+      };
+      const pushCurve = (ax: number, ay: number, bx: number, by: number, c: number[], alpha: number, arrow: boolean) => {
+        const dx = bx - ax, dy = by - ay;
+        const len = Math.hypot(dx, dy) || 1;
+        const bend = Math.min(48, len * 0.18);
+        const nx = -dy / len, ny = dx / len;
+        const c1x = ax + dx * 0.35 + nx * bend;
+        const c1y = ay + dy * 0.35 + ny * bend;
+        const c2x = ax + dx * 0.7 + nx * bend * 0.4;
+        const c2y = ay + dy * 0.7 + ny * bend * 0.4;
+        const steps = 18;
+        let px = ax, py = ay;
+        const col = [c[0], c[1], c[2], alpha];
+        for (let i = 1; i <= steps; i++) {
+          const t = i / steps;
+          const u = 1 - t;
+          const x = u*u*u*ax + 3*u*u*t*c1x + 3*u*t*t*c2x + t*t*t*bx;
+          const y = u*u*u*ay + 3*u*u*t*c1y + 3*u*t*t*c2y + t*t*t*by;
+          pushSeg(px, py, x, y, col, 2.4);
+          px = x; py = y;
+        }
+        if (arrow) pushArrow(bx, by, bx - c2x, by - c2y, col);
       };
       for (const r of relationships) {
         const a = posRef.current.get(r.sourceId);
@@ -296,12 +323,12 @@ export default function GraphWebGL() {
         const onPath = path.includes(r.sourceId) && path.includes(r.targetId);
         const dim = focus && !(focus.has(r.sourceId) && focus.has(r.targetId));
         const c = onPath ? accent : edgeRgb;
-        pushEdge(a.x, a.y, b.x, b.y, c, dim ? 0.12 : c[3]);
+        pushCurve(a.x, a.y, b.x, b.y, c, dim ? 0.15 : c[3], true);
       }
       const link = linkRef.current;
       if (link.from) {
         const a = posRef.current.get(link.from);
-        if (a) pushEdge(a.x, a.y, link.x, link.y, accent, 0.95);
+        if (a) pushCurve(a.x, a.y, link.x, link.y, accent, 1, false);
       }
       gl.useProgram(lineProg);
       gl.uniform2f(gl.getUniformLocation(lineProg, 'uResolution'), res[0], res[1]);
@@ -318,8 +345,8 @@ export default function GraphWebGL() {
       gl.drawArrays(gl.TRIANGLES, 0, lineVerts.length / 6);
 
       const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
-      const w = 176 * scale;
-      const h = 64 * scale;
+      const w = 220 * scale;
+      const h = 76 * scale;
       const nodeVerts: number[] = [];
       const quad = [
         [-0.5, -0.5], [0.5, -0.5], [0.5, 0.5],
@@ -367,15 +394,21 @@ export default function GraphWebGL() {
           const sy = (p.y - cam.y) * cam.zoom + canvas.clientHeight / 2;
           if (sx < -200 || sy < -40 || sx > canvas.clientWidth + 200 || sy > canvas.clientHeight + 40) continue;
           const dim = focus ? !focus.has(e.id) : false;
-          lctx.globalAlpha = dim ? 0.28 : 1;
-          const left = sx - w * 0.38;
-          lctx.fillStyle = theme === 'light' ? '#6d28d9' : '#c4b5fd';
+          lctx.globalAlpha = dim ? 0.3 : 1;
+          const left = sx - w * 0.36;
+          const type = String(e.type || '').toUpperCase();
           lctx.font = `600 ${9 * scale}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-          lctx.fillText(String(e.type || '').toUpperCase(), left, sy - 10 * scale);
+          const tw = lctx.measureText(type).width;
+          lctx.fillStyle = 'rgba(167,139,250,0.16)';
+          lctx.beginPath();
+          lctx.roundRect(left - 4, sy - 18 * scale, tw + 10, 14 * scale, 4);
+          lctx.fill();
+          lctx.fillStyle = theme === 'light' ? '#6d28d9' : '#ddd6fe';
+          lctx.fillText(type, left, sy - 9 * scale);
           lctx.fillStyle = theme === 'light' ? '#18181b' : '#fafafa';
           lctx.font = `560 ${13 * scale}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-          const title = (e.label || e.id).slice(0, 26);
-          lctx.fillText(title, left, sy + 8 * scale);
+          const title = (e.label || e.id).slice(0, 24);
+          lctx.fillText(title, left, sy + 10 * scale);
         }
         lctx.globalAlpha = 1;
       }
@@ -400,7 +433,7 @@ export default function GraphWebGL() {
       if (id) {
         const p = posRef.current.get(id);
         const scale = Math.max(0.85, Math.min(1.25, nodeSize || 1));
-        const halfW = 88 * scale;
+        const halfW = 110 * scale;
         const nearRight = p ? world.x > p.x + halfW * 0.55 : false;
         linking = canvasTool === 'connect' || ev.altKey || nearRight;
       }
