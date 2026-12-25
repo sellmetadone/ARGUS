@@ -37,27 +37,35 @@ in float vSelected;
 out vec4 outColor;
 void main() {
   vec2 d = abs(vUv - 0.5) * 2.0;
-  float r = 0.22;
+  float r = 0.16;
   vec2 q = d - (1.0 - r);
   float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
   float aa = fwidth(dist);
   float alpha = 1.0 - smoothstep(-aa, aa, dist);
-  if (alpha < 0.02) discard;
+  if (alpha < 0.01) discard;
 
-  // solid readable card
-  vec3 fill = vec3(0.11, 0.09, 0.16);
-  if (vSelected > 0.5) fill = vec3(0.16, 0.13, 0.24);
+  // elevated card: dark base + soft top light
+  vec3 base = vec3(0.075, 0.075, 0.086);
+  vec3 lift = vec3(0.12, 0.115, 0.135);
+  vec3 fill = mix(base, lift, smoothstep(0.85, 0.15, vUv.y));
+  if (vSelected > 0.5) fill = mix(fill, vec3(0.16, 0.13, 0.22), 0.65);
 
-  float strip = smoothstep(0.09, 0.06, vUv.x);
-  fill = mix(fill, vColor.rgb, strip);
+  // left accent rail
+  float rail = 1.0 - smoothstep(0.045, 0.07, vUv.x);
+  fill = mix(fill, vColor.rgb, rail * 0.92);
 
-  float border = 1.0 - smoothstep(0.0, aa * 1.6, abs(dist));
-  vec3 borderCol = vSelected > 0.5 ? vColor.rgb : vec3(0.62, 0.55, 0.82);
-  float borderA = vSelected > 0.5 ? 1.0 : 0.55;
+  // right handle dot
+  vec2 h = (vUv - vec2(0.9, 0.5)) * vec2(5.2, 2.4);
+  float handle = 1.0 - smoothstep(0.55, 0.85, length(h));
 
-  vec3 rgb = mix(fill, borderCol, border * borderA);
-  float a = alpha;
-  outColor = vec4(rgb, a);
+  // hairline border
+  float edge = 1.0 - smoothstep(0.0, aa * 1.8, abs(dist));
+  vec3 edgeCol = vSelected > 0.5 ? vColor.rgb : vec3(1.0);
+  float edgeA = vSelected > 0.5 ? 0.9 : 0.12;
+
+  vec3 rgb = mix(fill, edgeCol, edge * edgeA);
+  rgb = mix(rgb, vec3(1.0), handle * 0.55);
+  outColor = vec4(rgb, alpha);
 }
 `;
 
@@ -359,14 +367,15 @@ export default function GraphWebGL() {
           const sy = (p.y - cam.y) * cam.zoom + canvas.clientHeight / 2;
           if (sx < -200 || sy < -40 || sx > canvas.clientWidth + 200 || sy > canvas.clientHeight + 40) continue;
           const dim = focus ? !focus.has(e.id) : false;
-          lctx.globalAlpha = dim ? 0.25 : 1;
-          lctx.fillStyle = theme === 'light' ? '#6d28d9' : '#a78bfa';
+          lctx.globalAlpha = dim ? 0.28 : 1;
+          const left = sx - w * 0.38;
+          lctx.fillStyle = theme === 'light' ? '#6d28d9' : '#c4b5fd';
           lctx.font = `600 ${9 * scale}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-          lctx.fillText(e.type, sx - w * 0.38, sy - 11 * scale);
-          lctx.fillStyle = theme === 'light' ? '#1c1915' : '#f3effb';
-          lctx.font = `560 ${12 * scale}px -apple-system, Segoe UI, Roboto, sans-serif`;
-          const title = (e.label || e.id).slice(0, 28);
-          lctx.fillText(title, sx - w * 0.38, sy + 7 * scale);
+          lctx.fillText(String(e.type || '').toUpperCase(), left, sy - 10 * scale);
+          lctx.fillStyle = theme === 'light' ? '#18181b' : '#fafafa';
+          lctx.font = `560 ${13 * scale}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+          const title = (e.label || e.id).slice(0, 26);
+          lctx.fillText(title, left, sy + 8 * scale);
         }
         lctx.globalAlpha = 1;
       }
@@ -517,7 +526,7 @@ export default function GraphWebGL() {
       <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }} />
       <canvas ref={labelRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' }} />
       <div className="graph-vignette" />
-      <div className="graph-webgl-badge">WebGL</div>
+      <div className="graph-webgl-badge">тяни правый край карточки, чтобы связать</div>
     </div>
   );
 }
