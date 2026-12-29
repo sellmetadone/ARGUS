@@ -44,10 +44,10 @@ void main() {
   float alpha = 1.0 - smoothstep(-aa, aa, dist);
   if (alpha < 0.01) discard;
 
-  vec3 base = vec3(0.09, 0.09, 0.105);
-  vec3 lift = vec3(0.145, 0.14, 0.165);
-  vec3 fill = mix(base, lift, smoothstep(1.0, 0.2, vUv.y));
-  if (vSelected > 0.5) fill = mix(fill, vec3(0.18, 0.14, 0.26), 0.7);
+  vec3 base = vec3(0.125, 0.125, 0.141);
+  vec3 lift = vec3(0.16, 0.16, 0.18);
+  vec3 fill = mix(base, lift, smoothstep(1.0, 0.25, vUv.y));
+  if (vSelected > 0.5) fill = mix(fill, vec3(0.16, 0.2, 0.28), 0.55);
 
   float rail = 1.0 - smoothstep(0.028, 0.05, vUv.x);
   fill = mix(fill, vColor.rgb, rail);
@@ -119,7 +119,7 @@ function hexToRgba(hex: string, a = 1): [number, number, number, number] {
 }
 
 function nodeColor(entity: Entity, custom?: Record<string, string>) {
-  return custom?.[entity.type] || ENTITY_COLORS[entity.type as EntityType] || '#8b5cf6';
+  return custom?.[entity.type] || ENTITY_COLORS[entity.type as EntityType] || '#6c8cd5';
 }
 
 export default function GraphWebGL() {
@@ -252,7 +252,7 @@ export default function GraphWebGL() {
 
     const draw = () => {
       const dpr = canvas.width / Math.max(1, canvas.clientWidth);
-      const bg = theme === 'light' ? [0.97, 0.96, 0.99, 1] : theme === 'amoled' ? [0, 0, 0, 1] : [0.043, 0.035, 0.071, 1];
+      const bg = theme === 'light' ? [0.97, 0.96, 0.99, 1] : theme === 'amoled' ? [0, 0, 0, 1] : [0.075, 0.075, 0.082, 1];
       gl.clearColor(bg[0], bg[1], bg[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       const cam = camRef.current;
@@ -266,8 +266,8 @@ export default function GraphWebGL() {
         : null;
 
       const lineVerts: number[] = [];
-      const edgeRgb = hexToRgba(edgeColor || '#d8b4fe', 0.95);
-      const accent = hexToRgba(accentColor || '#c4b5fd', 1);
+      const edgeRgb = hexToRgba(edgeColor || '#8aa0d4', 0.9);
+      const accent = hexToRgba(accentColor || '#6c8cd5', 1);
       const pushSeg = (ax: number, ay: number, bx: number, by: number, c: number[], w: number) => {
         const dx = bx - ax, dy = by - ay;
         const len = Math.hypot(dx, dy) || 1;
@@ -399,11 +399,11 @@ export default function GraphWebGL() {
           const type = String(e.type || '').toUpperCase();
           lctx.font = `600 ${9 * scale}px ui-monospace, SFMono-Regular, Menlo, monospace`;
           const tw = lctx.measureText(type).width;
-          lctx.fillStyle = 'rgba(167,139,250,0.16)';
+          lctx.fillStyle = 'rgba(108,140,213,0.16)';
           lctx.beginPath();
           lctx.roundRect(left - 4, sy - 18 * scale, tw + 10, 14 * scale, 4);
           lctx.fill();
-          lctx.fillStyle = theme === 'light' ? '#6d28d9' : '#ddd6fe';
+          lctx.fillStyle = theme === 'light' ? '#3d5a9a' : '#c5d2ee';
           lctx.fillText(type, left, sy - 9 * scale);
           lctx.fillStyle = theme === 'light' ? '#18181b' : '#fafafa';
           lctx.font = `560 ${13 * scale}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
