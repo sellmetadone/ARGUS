@@ -151,7 +151,7 @@ const ALL_TYPES: EntityType[] = [
 ];
 
 const defaultAppearance: AppearanceSettings = {
-  accentColor: '#9C8FFB',
+  accentColor: '#6c8cd5',
   theme: 'dark',
   preset: 'Board',
   uiScale: 1,
@@ -161,9 +161,9 @@ const defaultAppearance: AppearanceSettings = {
   animations: true,
   density: 'auto',
   language: 'ru',
-  graphBg: '#0B0912',
-  graphDots: '#2A2438',
-  edgeColor: '#6E6794',
+  graphBg: '#131315',
+  graphDots: '#2a2a30',
+  edgeColor: '#8aa0d4',
   wallpaper: 'dots',
   wallpaperUrl: '',
   entityColors: {},
