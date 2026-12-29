@@ -110,7 +110,7 @@
 
 html[data-theme='dark'],
 [data-theme='dark'] {
-  --md-sys-color-primary: #9C8FFB;
+  --md-sys-color-primary: #6c8cd5;
   --md-sys-color-on-primary: #1A1330;
   --md-sys-color-primary-container: #2E2860;
   --md-sys-color-on-primary-container: #E4E0FE;
@@ -130,21 +130,21 @@ html[data-theme='dark'],
   --md-sys-color-error-container: #93000A;
   --md-sys-color-on-error-container: #FFDAD6;
 
-  --md-sys-color-surface: #0A0A0C;
+  --md-sys-color-surface: #131315;
   --md-sys-color-on-surface: #ECECEF;
-  --md-sys-color-surface-dim: #0A0A0C;
+  --md-sys-color-surface-dim: #131315;
   --md-sys-color-surface-bright: #26262B;
   --md-sys-color-surface-container-lowest: #07060C;
   --md-sys-color-surface-container-low: #12111A;
-  --md-sys-color-surface-container: #17171A;
-  --md-sys-color-surface-container-high: #1C1C20;
+  --md-sys-color-surface-container: #1c1c20;
+  --md-sys-color-surface-container-high: #202024;
   --md-sys-color-surface-container-highest: #26262B;
   --md-sys-color-on-surface-variant: #A1A1AA;
   --md-sys-color-outline: #6B6880;
-  --md-sys-color-outline-variant: rgba(255, 255, 255, 0.1);
+  --md-sys-color-outline-variant: rgba(255, 255, 255, 0.08);
   --md-sys-color-inverse-surface: #ECECEF;
   --md-sys-color-inverse-on-surface: #17171A;
-  --md-sys-color-canvas: #0B0912;
+  --md-sys-color-canvas: #131315;
 
   --md-sys-elevation-1: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
   --md-sys-elevation-2: 0 2px 6px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.35);
