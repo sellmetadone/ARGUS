@@ -29,9 +29,10 @@ html[data-theme='amoled'] body {
   letter-spacing: -0.011em;
 }
 
-.graph-surface {
+.graph-surface,
+.graph-surface .react-flow__background {
   background-color: #131315 !important;
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.045) 1px, transparent 1px) !important;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1px) !important;
   background-size: 22px 22px !important;
 }
 
