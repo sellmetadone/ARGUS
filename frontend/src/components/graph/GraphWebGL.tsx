@@ -44,10 +44,10 @@ void main() {
   float alpha = 1.0 - smoothstep(-aa, aa, dist);
   if (alpha < 0.01) discard;
 
-  vec3 base = vec3(0.125, 0.125, 0.141);
-  vec3 lift = vec3(0.16, 0.16, 0.18);
-  vec3 fill = mix(base, lift, smoothstep(1.0, 0.25, vUv.y));
-  if (vSelected > 0.5) fill = mix(fill, vec3(0.16, 0.2, 0.28), 0.55);
+  vec3 base = vec3(0.125, 0.125, 0.145);
+  vec3 lift = vec3(0.18, 0.185, 0.21);
+  vec3 fill = mix(base, lift, smoothstep(1.0, 0.15, vUv.y));
+  if (vSelected > 0.5) fill = mix(fill, vec3(0.18, 0.24, 0.36), 0.45);
 
   float rail = 1.0 - smoothstep(0.028, 0.05, vUv.x);
   fill = mix(fill, vColor.rgb, rail);
@@ -56,8 +56,8 @@ void main() {
   float handle = 1.0 - smoothstep(0.45, 0.8, length(h));
 
   float edge = 1.0 - smoothstep(0.0, aa * 2.0, abs(dist));
-  vec3 edgeCol = vSelected > 0.5 ? vColor.rgb : vec3(0.85);
-  float edgeA = vSelected > 0.5 ? 1.0 : 0.22;
+  vec3 edgeCol = vSelected > 0.5 ? vec3(0.424, 0.549, 0.835) : vec3(1.0);
+  float edgeA = vSelected > 0.5 ? 1.0 : 0.28;
 
   vec3 rgb = mix(fill, edgeCol, edge * edgeA);
   rgb = mix(rgb, vec3(1.0), handle * 0.7);
@@ -266,8 +266,8 @@ export default function GraphWebGL() {
         : null;
 
       const lineVerts: number[] = [];
-      const edgeRgb = hexToRgba(edgeColor || '#8aa0d4', 0.9);
-      const accent = hexToRgba(accentColor || '#6c8cd5', 1);
+      const edgeRgb = hexToRgba('#8aa0d4', 0.95);
+      const accent = hexToRgba('#6c8cd5', 1);
       const pushSeg = (ax: number, ay: number, bx: number, by: number, c: number[], w: number) => {
         const dx = bx - ax, dy = by - ay;
         const len = Math.hypot(dx, dy) || 1;
